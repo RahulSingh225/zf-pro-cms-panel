@@ -13,7 +13,8 @@ interface GenerateQRCodesProps {
 
   onCategoryChange: (categoryName: string) => void;
   onSubCategoryChange: (subCategoryName: string) => void;
-  onSubmit: (data: any) => void;
+  /** Resolve to true when generation succeeded, so the form clears its selections */
+  onSubmit: (data: any) => Promise<boolean> | boolean | void;
   onCancel: () => void;
 }
 
@@ -51,7 +52,7 @@ const GenerateQRCodes: FC<GenerateQRCodesProps> = ({
 }) => {
   const formRef = useRef<HTMLFormElement | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     const form = e.target as HTMLFormElement;
@@ -63,7 +64,13 @@ const GenerateQRCodes: FC<GenerateQRCodesProps> = ({
       numberOfQrs: (form.elements.namedItem("numberOfQrs") as HTMLInputElement).value,
     };
 
-    onSubmit(data);
+    const ok = await onSubmit(data);
+    if (ok) {
+      // Parent has cleared its options/selected ids; reset the uncontrolled inputs after that render
+      setTimeout(() => {
+        formRef.current?.reset();
+      }, 0);
+    }
   };
 
   const handleLocalCancel = () => {

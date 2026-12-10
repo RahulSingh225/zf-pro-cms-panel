@@ -20,6 +20,10 @@ interface ProcessRedemption {
     redemptionStatus: string;
 }
 
+// UPI / Bank Transfer redemptions are paid out automatically by the backend (Razorpay) and the
+// approve/reject API refuses them. Only manually fulfilled modes are listed here.
+const MANUAL_REDEMPTION_MODES = ["Market Products"];
+
 const ProcessRedemption: React.FC = () => {
     const [data, setData] = useState<ProcessRedemption[]>([]);
     const [selectedRows, setSelectedRows] = useState<ProcessRedemption[]>([]);
@@ -38,13 +42,16 @@ const ProcessRedemption: React.FC = () => {
             setLoading(true);
             const payload: any = {
                 status: ["Pending"],
+                redemptionMode: MANUAL_REDEMPTION_MODES,
                 skip: (page - 1) * limit,
                 limit
             };
             console.log("📤 API PAYLOAD SENT:", payload);
             const res = await getRedemptionHistory(payload);
             console.log("📥 API RESPONSE RECEIVED:", res);
-            const formatted: ProcessRedemption[] = res.data.reportList.map((item: any) => ({
+            const formatted: ProcessRedemption[] = res.data.reportList
+                .filter((item: any) => MANUAL_REDEMPTION_MODES.includes(item.redemptionMode))
+                .map((item: any) => ({
                 id: item.redemptionRef,
                 slno: item.slno,
                 redemptionRef: item.redemptionRef,
@@ -99,11 +106,14 @@ const ProcessRedemption: React.FC = () => {
         try {
             const payload: any = {
                 status: ["Pending"],
+                redemptionMode: MANUAL_REDEMPTION_MODES,
                 skip: 0,
                 limit: totalCount,
             };
             const res = await getRedemptionHistory(payload);
-            const mapped = res.data.reportList.map((item: any) => ({
+            const mapped = res.data.reportList
+                .filter((item: any) => MANUAL_REDEMPTION_MODES.includes(item.redemptionMode))
+                .map((item: any) => ({
                 slno: item.slno,
                 redemptionRef: item.redemptionRef,
                 userName: item.userName,
@@ -137,10 +147,17 @@ const ProcessRedemption: React.FC = () => {
 
             console.log("📥 APPROVE/REJECT RESPONSE:", res);
 
-            toast.success(
-                `${selectedRows.length} request(s) ${currentAction === "approve" ? "approved" : "rejected"
-                } successfully!`
-            );
+            // The API answers 200 even when individual items are refused (code 412 per item).
+            const results: any[] = res?.data?.data?.success || [];
+            const okCount = results.filter((r) => r?.code === 200).length;
+            const refused = results.filter((r) => r?.code !== 200);
+
+            if (okCount > 0) {
+                toast.success(
+                    `${okCount} request(s) ${currentAction === "approve" ? "approved" : "rejected"} successfully!`
+                );
+            }
+            refused.forEach((r) => toast.error(`${r?.redemptionRef}: ${r?.status || "Failed"}`));
 
             setShowConfirmPopup(false);
             setSelectedRows([]);
@@ -182,6 +199,9 @@ const ProcessRedemption: React.FC = () => {
                 <div className="flex justify-between items-center mb-6">
                     <div>
                         <h3 className="text-lg font-semibold text-gray-900">Pending Redemption Requests</h3>
+                        <p className="text-xs text-gray-500 mt-1">
+                            Market Products only. UPI and Bank Transfer redemptions are paid out automatically.
+                        </p>
                         {selectedRows.length > 0 && (
                             <p className="text-sm text-blue-600 mt-1">
                                 {selectedRows.length} selected

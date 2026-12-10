@@ -565,7 +565,7 @@ export const getRedemptionHistory = async (payload: any) => {
 
 export const updateRedemptionStatus = async (payload: any) => {
     return api
-        .patch("redeem/history", payload)
+        .patch("redeem/redemptions", payload)
         .then((response) => response)
         .catch((error) => { throw error });
 };

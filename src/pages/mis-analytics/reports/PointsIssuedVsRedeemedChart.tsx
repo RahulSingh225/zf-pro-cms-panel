@@ -4,9 +4,18 @@ import { getPointsIssuedVsRedeemedMonthly } from "../../../services/ApiService";
 
 interface MonthlyPointsItem {
     month: string;
+    yearMonth?: string;
     issued: number;
     redeemed: number;
 }
+
+// API returns raw points; compact them for axis labels (Indian units)
+const formatPoints = (value: number): string => {
+    if (value >= 10000000) return `${+(value / 10000000).toFixed(1)}Cr`;
+    if (value >= 100000) return `${+(value / 100000).toFixed(1)}L`;
+    if (value >= 1000) return `${+(value / 1000).toFixed(1)}K`;
+    return `${value}`;
+};
 
 const PointsIssuedVsRedeemedChart: React.FC = () => {
     const chartRef = useRef<HTMLDivElement>(null);
@@ -43,6 +52,7 @@ const PointsIssuedVsRedeemedChart: React.FC = () => {
         const option: echarts.EChartsOption = {
             tooltip: {
                 trigger: "axis",
+                valueFormatter: (value) => `${Number(value || 0).toLocaleString("en-IN")} pts`,
             },
             legend: {
                 bottom: "0%",
@@ -76,8 +86,6 @@ const PointsIssuedVsRedeemedChart: React.FC = () => {
             yAxis: {
                 type: "value",
                 min: 0,
-                max: 10,
-                interval: 2.5,
                 splitLine: {
                     lineStyle: {
                         color: "#F1F5F9",
@@ -87,6 +95,7 @@ const PointsIssuedVsRedeemedChart: React.FC = () => {
                 axisLabel: {
                     color: "#94A3B8",
                     fontSize: 12,
+                    formatter: (value: number) => formatPoints(value),
                 },
             },
             series: [

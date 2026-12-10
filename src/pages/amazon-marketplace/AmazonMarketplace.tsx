@@ -15,6 +15,7 @@ import ViewImageModal from "../tickets/components/ViewImageModal";
 // Dummy interface for Amazon Products
 // Updated interface matching API response
 interface AmazonProduct {
+    id?: number; // mirrors productId — CustomTable selection matches rows by `id`
     slno: string;
     productId: number;
     amazonAsinSku: string;
@@ -52,6 +53,11 @@ const AmazonMarketplace: React.FC = () => {
     const [editData, setEditData] = useState<AmazonProduct | null>(null);
     const [deleteMode, setDeleteMode] = useState(false);
 
+    // Bulk selection / delete States
+    const [selectedRows, setSelectedRows] = useState<AmazonProduct[]>([]);
+    const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false);
+    const [isBulkDeleting, setIsBulkDeleting] = useState(false);
+
     // Image Modal States
     const [viewImageModalOpen, setViewImageModalOpen] = useState(false);
     const [viewImageUrl, setViewImageUrl] = useState<string | null>(null);
@@ -76,7 +82,12 @@ const AmazonMarketplace: React.FC = () => {
             const skip = (page - 1) * limit;
             const response = await getAmazonProducts({ limit, skip });
             if (response?.data?.reportList) {
-                setData(response.data.reportList);
+                setData(
+                    response.data.reportList.map((item: AmazonProduct) => ({
+                        ...item,
+                        id: item.productId,
+                    }))
+                );
                 setTotalCount(response.data.totalCount || 0);
             }
         } catch (error) {
@@ -253,11 +264,51 @@ const AmazonMarketplace: React.FC = () => {
         try {
             await editAmazonProduct(formData);
             toast.success(deleteMode ? "Product deleted successfully" : "Product updated successfully");
+            if (deleteMode) {
+                setSelectedRows((prev) => prev.filter((r) => r.productId !== editData.productId));
+            }
             setEditData(null);
             fetchData(); // Refresh table
         } catch (error) {
             console.error("Error updating product:", error);
             toast.error("Failed to update product");
+        }
+    };
+
+    // Bulk delete = mark every selected product inactive (isActive=false)
+    const handleBulkDelete = async () => {
+        if (selectedRows.length === 0) return;
+        setIsBulkDeleting(true);
+
+        const results = await Promise.allSettled(
+            selectedRows.map((row) => {
+                const formData = new FormData();
+                formData.append("productId", String(row.productId));
+                formData.append("isActive", "false");
+                return editAmazonProduct(formData);
+            })
+        );
+
+        const failed = selectedRows.filter((_, i) => results[i].status === "rejected");
+        const successCount = selectedRows.length - failed.length;
+
+        if (successCount > 0) {
+            toast.success(`${successCount} product${successCount > 1 ? "s" : ""} deleted successfully`);
+        }
+        if (failed.length > 0) {
+            toast.error(`Failed to delete ${failed.length} product${failed.length > 1 ? "s" : ""}`);
+        }
+
+        // Keep only failed rows selected so the user can retry
+        setSelectedRows(failed);
+        setIsBulkDeleting(false);
+        setShowBulkDeleteConfirm(false);
+
+        // If the current page becomes empty, step back one page (the effect refetches)
+        if (successCount >= data.length && page > 1) {
+            setPage(page - 1);
+        } else {
+            fetchData();
         }
     };
 
@@ -320,6 +371,28 @@ const AmazonMarketplace: React.FC = () => {
                         </div>
 
                         <div className="flex items-center space-x-3 relative">
+                            {selectedRows.length > 0 && (
+                                <>
+                                    <span className="text-sm text-gray-600">
+                                        {selectedRows.length} selected
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => setSelectedRows([])}
+                                        className="px-3 py-1.5 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 bg-white text-gray-700"
+                                    >
+                                        Clear
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowBulkDeleteConfirm(true)}
+                                        className="px-3 py-1.5 text-sm rounded-lg bg-red-600 hover:bg-red-700 text-white font-medium"
+                                    >
+                                        <i className="fas fa-trash-alt mr-2"></i>Delete Selected
+                                    </button>
+                                </>
+                            )}
+
                             <ExporterButton
                                 exporter={fileExporter}
                                 reportName="Amazon Marketplace"
@@ -369,6 +442,9 @@ const AmazonMarketplace: React.FC = () => {
                         totalRows={totalCount}
                         currentPage={page}
                         onPageChange={(newPage) => setPage(newPage)}
+                        selectable
+                        selectedRows={selectedRows}
+                        onSelectionChange={(rows) => setSelectedRows(rows as AmazonProduct[])}
                     />
                 </div>
             </div>
@@ -493,6 +569,44 @@ const AmazonMarketplace: React.FC = () => {
                                 className="px-6 py-2.5 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 font-medium transition"
                             >
                                 Close
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* BULK DELETE CONFIRMATION MODAL */}
+            {showBulkDeleteConfirm && (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-xl p-6 w-full max-w-lg shadow-2xl relative max-h-[90vh] overflow-y-auto">
+                        <h3 className="text-xl font-bold text-red-700 mb-3">Delete Selected Products</h3>
+                        <p className="text-sm text-gray-600 mb-4">
+                            The following {selectedRows.length} product{selectedRows.length > 1 ? "s" : ""} will be marked inactive:
+                        </p>
+                        <ul className="max-h-60 overflow-y-auto border rounded-lg divide-y mb-6">
+                            {selectedRows.map((row) => (
+                                <li key={row.productId} className="px-3 py-2 text-sm flex justify-between gap-3">
+                                    <span className="truncate text-gray-900" title={row.amazonProductName}>
+                                        {row.amazonProductName}
+                                    </span>
+                                    <span className="font-mono text-gray-500 flex-shrink-0">{row.amazonAsinSku}</span>
+                                </li>
+                            ))}
+                        </ul>
+                        <div className="flex justify-end space-x-3">
+                            <button
+                                onClick={() => setShowBulkDeleteConfirm(false)}
+                                disabled={isBulkDeleting}
+                                className="px-5 py-2.5 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-100 font-medium transition disabled:opacity-50"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                onClick={handleBulkDelete}
+                                disabled={isBulkDeleting}
+                                className="px-5 py-2.5 text-white rounded-lg font-medium transition bg-red-600 hover:bg-red-700 disabled:opacity-50"
+                            >
+                                {isBulkDeleting ? "Deleting..." : `Delete ${selectedRows.length}`}
                             </button>
                         </div>
                     </div>

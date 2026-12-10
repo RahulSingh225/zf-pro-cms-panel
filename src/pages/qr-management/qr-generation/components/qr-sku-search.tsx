@@ -15,7 +15,7 @@ export interface SkuDetails {
 
 interface QRSkuSearchProps {
     isSubmitting?: boolean;
-    // Returns true when generation was queued successfully (used to reset the quantity)
+    // Returns true when generation was queued successfully (used to clear the fetched SKU and quantity)
     onGenerate: (skuCode: string, quantity: number) => Promise<boolean>;
 }
 
@@ -84,7 +84,11 @@ const QRSkuSearch: FC<QRSkuSearchProps> = ({ isSubmitting = false, onGenerate })
             return;
         }
         const ok = await onGenerate(sku.skuCode, qty);
-        if (ok) setQuantity("");
+        if (ok) {
+            // Clear the fetched SKU details and quantity; keep the search code as typed
+            setSku(null);
+            setQuantity("");
+        }
     };
 
     return (

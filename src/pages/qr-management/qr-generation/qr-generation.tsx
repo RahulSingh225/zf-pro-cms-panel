@@ -211,25 +211,32 @@ const QrGeneration: FC = () => {
         }
     };
 
-    // Generate QR codes (dropdown form)
-    const handleGenerate = async (formData: any) => {
+    // Clear category/subcategory/SKU selections and the options fetched for them
+    const resetSelection = () => {
+        setSelectedCategoryId(null);
+        setSelectedSubCategoryId(null);
+        setSubCategories([]);
+        setSkus([]);
+    };
+
+    // Generate QR codes (dropdown form). Returns true on success so the form can reset itself.
+    const handleGenerate = async (formData: any): Promise<boolean> => {
         const { sku, numberOfQrs } = formData;
 
         const selectedSku = skus.find(s => s.skuName === sku);
         if (!selectedSku) {
             toast.error("Invalid SKU selected");
-            return;
+            return false;
         }
 
-        await generateForSku(selectedSku.skuCode, Number(numberOfQrs));
+        const ok = await generateForSku(selectedSku.skuCode, Number(numberOfQrs));
+        if (ok) resetSelection();
+        return ok;
     };
 
     // Cancel → clear form
     const handleCancel = () => {
-        setSelectedCategoryId(null);
-        setSelectedSubCategoryId(null);
-        setSubCategories([]);
-        setSkus([]);
+        resetSelection();
         toast("Form cleared");
     };
 

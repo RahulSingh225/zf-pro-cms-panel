@@ -97,7 +97,14 @@ const ExcelUpload: React.FC<ExcelUploadProps> = ({ isOpen, onClose }) => {
             const res = await updateRedemptionStatus(apiPayload);
             console.log("📥 EXCEL API RESPONSE RECEIVED:", res);
 
-            toast.success(`✔ Successfully updated ${excelData.length} records`);
+            // UPI / Bank Transfer (and anything not Pending) is refused per item with code 412.
+            const results: any[] = res?.data?.data?.success || [];
+            const okCount = results.filter((r) => r?.code === 200).length;
+            const refused = results.filter((r) => r?.code !== 200);
+
+            if (okCount > 0) toast.success(`✔ Successfully updated ${okCount} records`);
+            refused.slice(0, 5).forEach((r) => toast.error(`${r?.redemptionRef}: ${r?.status || "Failed"}`));
+            if (refused.length > 5) toast.error(`${refused.length - 5} more record(s) were not updated`);
             handleClose();
 
         } catch (error: any) {
@@ -113,7 +120,8 @@ const ExcelUpload: React.FC<ExcelUploadProps> = ({ isOpen, onClose }) => {
                 <div className="px-6 py-4 border-b bg-blue-50">
                     <h2 className="text-xl font-bold text-blue-700">Upload Excel File</h2>
                     <p className="text-sm text-gray-600 mt-1">
-                        Excel must contain headers: <b>redemptionRef, status, comments</b>
+                        Excel must contain headers: <b>redemptionRef, status, comments</b>. Only Market Products
+                        redemptions can be approved or rejected; UPI and Bank Transfer are paid out automatically.
                     </p>
                 </div>
 

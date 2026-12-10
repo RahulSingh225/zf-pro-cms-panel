@@ -1,86 +1,77 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { getDensityByState } from "../../../../services/ApiService";
+import GeoDensityList, { GeoDensityRow } from "./GeoDensityList";
 
 interface StateDensityScore {
     state: string;
+    /** Share of total scans across all states (0–100) */
     densityScore: number;
-    memberCount?: number;
     scanCount?: number;
+    totalScans?: number;
+    memberCount?: number;
+    activeMembers?: number;
+    avgScansPerMember?: number;
 }
 
 const DensityByStateChart: React.FC = () => {
     const [densityList, setDensityList] = useState<StateDensityScore[]>([]);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(false);
 
-    useEffect(() => {
-        const fetchData = async () => {
-            try {
-                setLoading(true);
-                const res = await getDensityByState();
-                const apiData = res?.data?.data;
-                if (Array.isArray(apiData)) {
-                    setDensityList(apiData);
-                }
-            } catch (error) {
-                console.error("Error fetching density by state:", error);
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        fetchData();
+    const fetchData = useCallback(async () => {
+        try {
+            setLoading(true);
+            setError(false);
+            const res = await getDensityByState();
+            const apiData = res?.data?.data;
+            // Highest → lowest scan density
+            setDensityList(
+                Array.isArray(apiData)
+                    ? [...apiData].sort((a, b) => (b.densityScore || 0) - (a.densityScore || 0))
+                    : []
+            );
+        } catch (err) {
+            console.error("Error fetching density by state:", err);
+            setError(true);
+        } finally {
+            setLoading(false);
+        }
     }, []);
 
-    const getBarColor = (score: number) => {
-        if (score >= 70) return "#10B981"; // Green
-        if (score >= 40) return "#F59E0B"; // Amber / Orange
-        return "#F04438"; // Red
-    };
+    useEffect(() => {
+        fetchData();
+    }, [fetchData]);
+
+    const totalScans = densityList.reduce((sum, s) => sum + (s.scanCount || 0), 0);
+    const statesWithScans = densityList.filter((s) => (s.scanCount || 0) > 0).length;
+
+    // No scans anywhere → show the empty state instead of a list of 0% bars
+    const rows: GeoDensityRow[] =
+        totalScans === 0
+            ? []
+            : densityList.map((s) => ({
+                  state: s.state,
+                  value: s.scanCount || 0,
+                  share: Number(s.densityScore) || 0,
+                  details: [
+                      `${s.activeMembers ?? 0} of ${s.memberCount ?? 0} members scanning`,
+                      `${s.avgScansPerMember ?? 0} scans per member`,
+                  ],
+              }));
 
     return (
-        <div className="bg-white shadow-md rounded-xl p-6 border border-gray-100 w-full flex flex-col justify-between">
-            <h2 className="text-lg font-semibold text-gray-800 mb-6">Density by state</h2>
-
-            {loading ? (
-                <div className="py-12 text-center text-gray-400 text-sm">
-                    Loading density by state...
-                </div>
-            ) : densityList.length === 0 ? (
-                <div className="py-12 text-center text-gray-400 text-sm">
-                    No state density data available
-                </div>
-            ) : (
-                <div className="space-y-3.5 my-auto">
-                    {densityList.map((item, idx) => {
-                        const score = item.densityScore || 0;
-                        const pct = score > 0 ? Math.min(score, 100) : 0;
-                        const barColor = getBarColor(score);
-
-                        return (
-                            <div key={item.state || idx} className="flex items-center text-sm">
-                                {/* State Name Label */}
-                                <span className="w-36 text-right font-medium text-gray-600 pr-4 shrink-0 truncate text-xs">
-                                    {item.state}
-                                </span>
-
-                                {/* Bar Track and Colored Fill Bar */}
-                                <div className="flex-1 bg-[#F1F5F9] h-9 rounded-xl overflow-hidden relative flex items-center mr-3">
-                                    <div
-                                        className="h-full rounded-xl transition-all duration-500 ease-out"
-                                        style={{ width: `${pct}%`, backgroundColor: barColor }}
-                                    />
-                                </div>
-
-                                {/* Score label on the right */}
-                                <span className="w-8 font-semibold text-xs text-gray-500 shrink-0">
-                                    {score}
-                                </span>
-                            </div>
-                        );
-                    })}
-                </div>
-            )}
-        </div>
+        <GeoDensityList
+            title="Density by state"
+            subtitle={`Share of total scans · ${statesWithScans} active state${statesWithScans === 1 ? "" : "s"}`}
+            totalLabel={`${totalScans.toLocaleString()} scans`}
+            rows={rows}
+            color="#4F46E5"
+            unit="scans"
+            loading={loading}
+            error={error}
+            emptyMessage="No scans recorded yet"
+            onRetry={fetchData}
+        />
     );
 };
 

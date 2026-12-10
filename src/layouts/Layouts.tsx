@@ -217,12 +217,12 @@ export const Layout: React.FC<LayoutProps> = ({
                     `}
                 >
                     {/* Logo Section */}
-                    <div className="p-5 border-b border-blue-900/50 flex items-center justify-between flex-shrink-0">
+                    <div className={`h-[73px] border-b border-blue-900/50 flex items-center flex-shrink-0 ${expanded ? 'px-5 justify-between' : 'justify-center'}`}>
                         {expanded && (
                             <img
                                 src="https://ik.imagekit.io/ewxcertfq/ZF_proPoints_Logo_xcept_Black_RGB%201.png?updatedAt=1760210363486"
                                 alt="ZF Logo"
-                                className="h-10"
+                                className="h-10 brightness-0 invert"
                             />
                         )}
 
@@ -230,7 +230,7 @@ export const Layout: React.FC<LayoutProps> = ({
                         {!isMobile && (
                             <button
                                 onClick={() => setExpanded(!expanded)}
-                                className="text-blue-200 hover:text-white transition-colors ml-auto p-1"
+                                className={`text-blue-200 hover:text-white hover:bg-blue-900/40 rounded-lg transition-colors p-2 ${expanded ? 'ml-auto' : ''}`}
                                 aria-label={expanded ? "Collapse sidebar" : "Expand sidebar"}
                                 title={expanded ? "Collapse sidebar" : "Expand sidebar"}
                             >
@@ -252,8 +252,8 @@ export const Layout: React.FC<LayoutProps> = ({
                     </div>
 
                     {/* Navigation */}
-                    <div className="flex-1 overflow-y-auto py-4">
-                        <nav className="px-2.5 space-y-1.5">
+                    <div className="sidebar-scroll flex-1 overflow-y-auto overflow-x-hidden py-4">
+                        <nav className={`space-y-1.5 ${expanded ? 'px-2.5' : 'px-2'}`}>
                             {filteredNavItems.map((item) => {
                                 const itemIsActive = isActive(item.path) || (item.subItems && item.subItems.some(sub => isActive(sub.path)));
 
@@ -271,15 +271,15 @@ export const Layout: React.FC<LayoutProps> = ({
                                             aria-label={item.label}
                                             title={item.label}
                                             className={`
-                                                flex items-center w-full text-left transition-all duration-200
-                                                ${expanded ? 'px-3.5 py-2.5 rounded-xl' : 'px-3 py-2.5 justify-center rounded-xl'}
+                                                flex items-center text-left transition-all duration-200 rounded-xl
+                                                ${expanded ? 'w-full px-3.5 py-2.5' : 'h-11 w-11 mx-auto justify-center'}
                                                 ${itemIsActive
-                                                    ? 'bg-[#132899] text-white font-semibold shadow-sm border-l-4 border-amber-400'
-                                                    : 'text-blue-100/75 hover:bg-blue-900/40 hover:text-white hover:translate-x-1'
+                                                    ? 'bg-[#132899] text-white font-semibold shadow-[inset_3px_0_0_#fbbf24]'
+                                                    : `text-blue-100/75 hover:bg-blue-900/40 hover:text-white ${expanded ? 'hover:translate-x-1' : ''}`
                                                 }
                                             `}
                                         >
-                                            <i className={`${item.icon} ${expanded ? 'mr-3' : ''} text-lg ${itemIsActive ? 'text-white' : 'text-blue-200/90'}`}></i>
+                                            <i className={`${item.icon} ${expanded ? 'mr-3 w-5 text-center' : ''} text-lg ${itemIsActive ? 'text-white' : 'text-blue-200/90'}`}></i>
                                             {expanded && <span className="text-sm whitespace-nowrap flex-1">{item.label}</span>}
                                             {expanded && item.subItems && (
                                                 <i className={`fas fa-chevron-${openSubMenus[item.id] ? 'up' : 'down'} text-xs ml-2 opacity-70`}></i>
