@@ -44,6 +44,7 @@
         "./src/pages/dashboard/dashboard-screens/views/categorysharepiechart.tsx",
         "./src/pages/dashboard/dashboard-screens/views/densitybystatechart.tsx",
         "./src/pages/dashboard/dashboard-screens/views/executivetab.tsx",
+        "./src/pages/dashboard/dashboard-screens/views/geodensitylist.tsx",
         "./src/pages/dashboard/dashboard-screens/views/geographytab.tsx",
         "./src/pages/dashboard/dashboard-screens/views/member360tab.tsx",
         "./src/pages/dashboard/dashboard-screens/views/mostredeemedrewardschart.tsx",

@@ -59,6 +59,12 @@ import {
     FiX,
 } from "react-icons/fi";
 
+/** Date range as typed in the inputs (YYYY-MM-DD, local) */
+interface DateRange {
+    fromDate: string;
+    toDate: string;
+}
+
 interface ExportCardConfig {
     id: string;
     // Same as the MIS & Analytics reportName — used for the card title, file name and sheet name
@@ -66,56 +72,59 @@ interface ExportCardConfig {
     subtitle: string;
     icon: React.ReactNode;
     // Returns rows already mapped exactly like the MIS & Analytics export
-    fetcher: (filters: any) => Promise<any[]>;
+    fetcher: (range: DateRange) => Promise<unknown[]>;
 }
 
 // Max rows fetched per report (MIS & Analytics uses the table's total count)
 const EXPORT_LIMIT = 10000;
 
+// ---------- date helpers ----------
+const startIso = (ymd: string) => new Date(`${ymd}T00:00:00`).toISOString();
+const endIso = (ymd: string) => new Date(`${ymd}T23:59:59.999`).toISOString();
+/** YYYY-MM-DD → DD-MM-YYYY */
+const toDmy = (ymd: string) => ymd.split("-").reverse().join("-");
+
+/** Standard report payload: start of start day → end of end day, local time */
+const standardDates = ({ fromDate, toDate }: DateRange) => ({
+    ...(fromDate ? { fromDate: startIso(fromDate) } : {}),
+    ...(toDate ? { toDate: endIso(toDate) } : {}),
+});
+
 export const DataExport: React.FC = () => {
-    // Filter State
+    // Date range filter (YYYY-MM-DD from the date inputs)
     const [fromDate, setFromDate] = useState("");
     const [toDate, setToDate] = useState("");
-    const [zone, setZone] = useState("");
-    const [status, setStatus] = useState("");
 
     const [loadingCards, setLoadingCards] = useState<Record<string, boolean>>({});
     const [isExportingFull, setIsExportingFull] = useState(false);
 
-    const zonesList = ["West", "South", "North", "East", "Central"];
-
-    // Build payload params based on active filters
-    const getActiveFilterParams = () => {
-        const payload: Record<string, any> = {};
-        if (fromDate) payload.fromDate = new Date(fromDate).toISOString();
-        if (toDate) {
-            const toDateObj = new Date(toDate);
-            toDateObj.setHours(23, 59, 59, 999);
-            payload.toDate = toDateObj.toISOString();
-        }
-        if (zone) payload.zone = zone;
-        if (status) payload.status = status;
-        return payload;
-    };
-
-    const hasActiveFilters = !!(fromDate || toDate || zone || status);
+    const isDateRangeInvalid = !!(fromDate && toDate && fromDate > toDate);
+    const hasActiveFilters = !!(fromDate || toDate);
 
     const clearFilters = () => {
         setFromDate("");
         setToDate("");
-        setZone("");
-        setStatus("");
     };
 
-    // Report cards — names, API payloads and row mapping match MIS & Analytics
+    // Stops an export when the range is inverted
+    const ensureValidRange = () => {
+        if (isDateRangeInvalid) {
+            toast.error("End date cannot be before start date");
+            return false;
+        }
+        return true;
+    };
+
+    // Report cards — names, API payloads and row mapping match MIS & Analytics.
+    // Every fetcher applies the Start/End date range in the format its API expects.
     const exportCards: ExportCardConfig[] = [
         {
             id: "application-login",
             title: "Application Login Report",
             subtitle: "User login activity, dates & devices",
             icon: <FiUserCheck />,
-            fetcher: async (params) => {
-                const res = await getApplicationLoginReport({ skip: 0, limit: EXPORT_LIMIT, ...params });
+            fetcher: async (range) => {
+                const res = await getApplicationLoginReport({ skip: 0, limit: EXPORT_LIMIT, ...standardDates(range) });
                 return (res?.data?.data?.reportList || []).map(mapApplicationLoginRow);
             },
         },
@@ -124,8 +133,8 @@ export const DataExport: React.FC = () => {
             title: "Registered Users Report",
             subtitle: "Registered user profile details & status",
             icon: <FiUsers />,
-            fetcher: async (params) => {
-                const res = await getregisteredUsersReport({ skip: 0, limit: EXPORT_LIMIT, ...params });
+            fetcher: async (range) => {
+                const res = await getregisteredUsersReport({ skip: 0, limit: EXPORT_LIMIT, ...standardDates(range) });
                 return (res?.data?.data?.reportList || []).map(mapRegisteredUserRow);
             },
         },
@@ -134,8 +143,8 @@ export const DataExport: React.FC = () => {
             title: "QR Transaction Report",
             subtitle: "QR scan transactions & point allocations",
             icon: <FiGrid />,
-            fetcher: async (params) => {
-                const res = await getQrTransactionReport({ skip: 0, limit: EXPORT_LIMIT, status: "Success", ...params });
+            fetcher: async (range) => {
+                const res = await getQrTransactionReport({ skip: 0, limit: EXPORT_LIMIT, status: "Success", ...standardDates(range) });
                 return (res?.data?.data?.reportList || []).map(mapQrTransactionRow);
             },
         },
@@ -144,8 +153,14 @@ export const DataExport: React.FC = () => {
             title: "Redemption Report",
             subtitle: "Reward redemption requests & status",
             icon: <FiRepeat />,
-            fetcher: async (params) => {
-                const res = await getRedemptionHistory({ skip: 0, limit: EXPORT_LIMIT, ...params });
+            fetcher: async ({ fromDate: from, toDate: to }) => {
+                // Redemption API validates dates as dd-MM-yyyy
+                const res = await getRedemptionHistory({
+                    skip: 0,
+                    limit: EXPORT_LIMIT,
+                    ...(from ? { fromDate: toDmy(from) } : {}),
+                    ...(to ? { toDate: toDmy(to) } : {}),
+                });
                 return (res?.data?.reportList || res?.data?.data?.reportList || []).map(mapRedemptionRow);
             },
         },
@@ -154,8 +169,8 @@ export const DataExport: React.FC = () => {
             title: "Referrals Report",
             subtitle: "User referral invites & points earned",
             icon: <FiShare2 />,
-            fetcher: async (params) => {
-                const res = await getAdminreferralReport({ skip: 0, limit: EXPORT_LIMIT, ...params });
+            fetcher: async (range) => {
+                const res = await getAdminreferralReport({ skip: 0, limit: EXPORT_LIMIT, ...standardDates(range) });
                 return (res?.data?.data?.reportList || []).map(mapReferralRow);
             },
         },
@@ -164,8 +179,14 @@ export const DataExport: React.FC = () => {
             title: "OTP Report",
             subtitle: "OTP requests & verification logs",
             icon: <FiKey />,
-            fetcher: async (params) => {
-                const res = await getAdminOtpReport({ page: 1, limit: EXPORT_LIMIT, ...params });
+            fetcher: async ({ fromDate: from, toDate: to }) => {
+                // OTP API reads dateFrom/dateTo; send full-day timestamps so the end date is included
+                const res = await getAdminOtpReport({
+                    page: 1,
+                    limit: EXPORT_LIMIT,
+                    ...(from ? { dateFrom: startIso(from) } : {}),
+                    ...(to ? { dateTo: endIso(to) } : {}),
+                });
                 // OTP API returns a flat array at res.data.data (not .reportList)
                 const raw = Array.isArray(res?.data?.data) ? res.data.data : [];
                 return raw.map(mapOtpRow);
@@ -176,8 +197,8 @@ export const DataExport: React.FC = () => {
             title: "Bank Details Report",
             subtitle: "Bank account, IFSC & UPI details",
             icon: <FiCreditCard />,
-            fetcher: async (params) => {
-                const res = await getBankDetailsReport({ skip: 0, limit: EXPORT_LIMIT, ...params });
+            fetcher: async (range) => {
+                const res = await getBankDetailsReport({ skip: 0, limit: EXPORT_LIMIT, ...standardDates(range) });
                 return (res?.data?.data?.reportList || []).map(mapBankDetailsRow);
             },
         },
@@ -186,8 +207,8 @@ export const DataExport: React.FC = () => {
             title: "KYC Report",
             subtitle: "User KYC verification status & details",
             icon: <FiShield />,
-            fetcher: async (params) => {
-                const res = await getKycReport({ skip: 0, limit: EXPORT_LIMIT, ...params });
+            fetcher: async (range) => {
+                const res = await getKycReport({ skip: 0, limit: EXPORT_LIMIT, ...standardDates(range) });
                 return (res?.data?.data?.reportList || []).map(mapKycRow);
             },
         },
@@ -196,8 +217,8 @@ export const DataExport: React.FC = () => {
             title: "Product Wise Report",
             subtitle: "Product scan count & points breakdown",
             icon: <FiPackage />,
-            fetcher: async (params) => {
-                const res = await getProductWiseReport({ skip: 0, limit: EXPORT_LIMIT, ...params });
+            fetcher: async (range) => {
+                const res = await getProductWiseReport({ skip: 0, limit: EXPORT_LIMIT, ...standardDates(range) });
                 return (res?.data?.data?.reportList || []).map(mapProductWiseRow);
             },
         },
@@ -206,8 +227,8 @@ export const DataExport: React.FC = () => {
             title: "Category Report",
             subtitle: "Category scan counts & bonus points",
             icon: <FiLayers />,
-            fetcher: async (params) => {
-                const res = await getCategoryReport({ skip: 0, limit: EXPORT_LIMIT, ...params });
+            fetcher: async (range) => {
+                const res = await getCategoryReport({ skip: 0, limit: EXPORT_LIMIT, ...standardDates(range) });
                 return (res?.data?.data?.reportList || []).map(mapCategoryRow);
             },
         },
@@ -216,8 +237,8 @@ export const DataExport: React.FC = () => {
             title: "Error Transaction Report",
             subtitle: "Failed scan logs & error diagnostics",
             icon: <FiAlertCircle />,
-            fetcher: async (params) => {
-                const res = await getErrorTransactionReport({ skip: 0, limit: EXPORT_LIMIT, status: "Failure", ...params });
+            fetcher: async (range) => {
+                const res = await getErrorTransactionReport({ skip: 0, limit: EXPORT_LIMIT, status: "Failure", ...standardDates(range) });
                 return (res?.data?.data?.reportList || []).map(mapErrorTransactionRow);
             },
         },
@@ -226,8 +247,8 @@ export const DataExport: React.FC = () => {
             title: "Blocked Member Report",
             subtitle: "Blocked accounts & activity summary",
             icon: <FiUserX />,
-            fetcher: async (params) => {
-                const res = await getBlockedMemberReport({ skip: 0, limit: EXPORT_LIMIT, ...params });
+            fetcher: async (range) => {
+                const res = await getBlockedMemberReport({ skip: 0, limit: EXPORT_LIMIT, ...standardDates(range) });
                 return (res?.data?.data?.reportList || []).map(mapBlockedMemberRow);
             },
         },
@@ -236,8 +257,8 @@ export const DataExport: React.FC = () => {
             title: "Blocked Member Scan Report",
             subtitle: "Scan attempts by blocked members",
             icon: <FiGrid />,
-            fetcher: async (params) => {
-                const res = await getBlockedMemberQrScanReport({ skip: 0, limit: EXPORT_LIMIT, ...params });
+            fetcher: async (range) => {
+                const res = await getBlockedMemberQrScanReport({ skip: 0, limit: EXPORT_LIMIT, ...standardDates(range) });
                 return (res?.data?.data?.reportList || []).map(mapBlockedMemberScanRow);
             },
         },
@@ -246,8 +267,8 @@ export const DataExport: React.FC = () => {
             title: "Anomaly Transactions Report",
             subtitle: "Data quality anomalies for review",
             icon: <FiAlertTriangle />,
-            fetcher: async (params) => {
-                const res = await getAnomalyTransactionsReport({ skip: 0, limit: EXPORT_LIMIT, ...params });
+            fetcher: async (range) => {
+                const res = await getAnomalyTransactionsReport({ skip: 0, limit: EXPORT_LIMIT, ...standardDates(range) });
                 return (res?.data?.data?.reportList || []).map(mapAnomalyTransactionRow);
             },
         },
@@ -256,8 +277,8 @@ export const DataExport: React.FC = () => {
             title: "Shock Replacement Report",
             subtitle: "Shock absorber replacements & SKUs",
             icon: <FiTool />,
-            fetcher: async (params) => {
-                const res = await getShockReplacementReport({ skip: 0, limit: EXPORT_LIMIT, ...params });
+            fetcher: async (range) => {
+                const res = await getShockReplacementReport({ skip: 0, limit: EXPORT_LIMIT, ...standardDates(range) });
                 return (res?.data?.data?.reportList || []).map(mapShockReplacementRow);
             },
         },
@@ -265,10 +286,10 @@ export const DataExport: React.FC = () => {
 
     // Export single card to CSV or Excel — same rows, sheet name and file name as MIS & Analytics
     const handleExportCard = async (card: ExportCardConfig, format: "csv" | "excel") => {
+        if (!ensureValidRange()) return;
         setLoadingCards((prev) => ({ ...prev, [card.id]: true }));
         try {
-            const params = getActiveFilterParams();
-            const data = await card.fetcher(params);
+            const data = await card.fetcher({ fromDate, toDate });
             if (!data || data.length === 0) {
                 toast.warn(`No data found for ${card.title}`);
                 return;
@@ -295,16 +316,16 @@ export const DataExport: React.FC = () => {
 
     // Export Full Pack: one Excel workbook with a sheet per report (sheet named after the MIS report)
     const handleExportFullPack = async () => {
+        if (!ensureValidRange()) return;
         setIsExportingFull(true);
         toast.info("Generating full export pack, please wait...");
         try {
-            const params = getActiveFilterParams();
             const workbook = XLSX.utils.book_new();
             let addedSheets = 0;
 
             for (const card of exportCards) {
                 try {
-                    const data = await card.fetcher(params);
+                    const data = await card.fetcher({ fromDate, toDate });
                     if (data && data.length > 0) {
                         const rows = buildExportSheetRows(card.title, data) || [];
                         const worksheet = XLSX.utils.json_to_sheet(rows);
@@ -349,57 +370,57 @@ export const DataExport: React.FC = () => {
                 </button>
             </div>
 
-            {/* Filter Bar */}
-            {/* <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-sm">
-                <div className="flex flex-wrap items-center gap-3">
-                    <div className="flex items-center gap-1.5 text-slate-500 font-semibold text-xs uppercase tracking-wider">
+            {/* Filter Bar: date range applied to every report and the full pack */}
+            <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-sm">
+                <div className="flex flex-wrap items-end gap-3">
+                    <div className="flex items-center gap-1.5 text-slate-500 font-semibold text-xs uppercase tracking-wider self-center">
                         <FiFilter className="text-sm" />
-                        <span>Scope Filters</span>
+                        <span>Date Range</span>
                     </div>
 
-                    <div className="w-[180px]">
+                    <label className="flex flex-col gap-1 w-[180px]">
+                        <span className="text-[11px] font-semibold text-slate-500">Start Date</span>
                         <input
                             type="date"
-                            className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-xs outline-none focus:border-blue-500"
+                            className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-xs text-slate-700 outline-none focus:border-blue-500"
                             value={fromDate}
+                            max={toDate || undefined}
                             onChange={(e) => setFromDate(e.target.value)}
-                            placeholder="From Date"
                         />
-                    </div>
+                    </label>
 
-                    <div className="w-[180px]">
+                    <label className="flex flex-col gap-1 w-[180px]">
+                        <span className="text-[11px] font-semibold text-slate-500">End Date</span>
                         <input
                             type="date"
-                            className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-xs outline-none focus:border-blue-500"
+                            className={`w-full px-3 py-1.5 border rounded-lg text-xs text-slate-700 outline-none focus:border-blue-500 ${
+                                isDateRangeInvalid ? "border-red-300" : "border-slate-200"
+                            }`}
                             value={toDate}
+                            min={fromDate || undefined}
                             onChange={(e) => setToDate(e.target.value)}
-                            placeholder="To Date"
                         />
-                    </div>
-
-                    <select
-                        value={zone}
-                        onChange={(e) => setZone(e.target.value)}
-                        className="px-3 py-1.5 text-xs font-medium border border-slate-200 rounded-lg bg-white text-slate-700 outline-none focus:border-blue-500 cursor-pointer min-w-[130px]"
-                    >
-                        <option value="">All Zones</option>
-                        {zonesList.map((z) => (
-                            <option key={z} value={z}>{z}</option>
-                        ))}
-                    </select>
+                    </label>
 
                     {hasActiveFilters && (
                         <button
                             onClick={clearFilters}
-                            className="px-3 py-1.5 text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100 transition-all flex items-center gap-1 cursor-pointer ml-auto"
+                            className="px-3 py-1.5 text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100 transition-all flex items-center gap-1 cursor-pointer"
                         >
                             <FiX className="text-xs" />
-                            Clear Filters
+                            Clear
                         </button>
                     )}
-                </div>
-            </div> */}
 
+                    <p className={`text-xs ml-auto self-center ${isDateRangeInvalid ? "text-red-600" : "text-slate-400"}`}>
+                        {isDateRangeInvalid
+                            ? "End date cannot be before start date"
+                            : hasActiveFilters
+                                ? "Exports include records within the selected dates"
+                                : "No dates selected: exports include all records"}
+                    </p>
+                </div>
+            </div>
 
             {/* Grid of 15 Report Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
