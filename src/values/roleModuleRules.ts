@@ -64,6 +64,31 @@ export const getAllowedRoutes = (roleId: number | string | null | undefined): st
   return allowedRoutes;
 };
 
+// ── Action-level permissions ────────────────────────────────────────────────
+// UI gating only: the backend (zf-pro-backend/src/configs/permissions.ts, PERMISSION_GRANTS) is the
+// source of truth and refuses the API call regardless. Keep both mappings in step.
+//   roleIds : every user of the role (same ids as roleModuleAccess above)
+//   userIds : individual users, independent of their role
+export const ACTIONS = {
+  MARKET_PRODUCT_REDEMPTION_APPROVAL: "MARKET_PRODUCT_REDEMPTION_APPROVAL",
+} as const;
+
+export type Action = (typeof ACTIONS)[keyof typeof ACTIONS];
+
+export const ACTION_PERMISSIONS: Record<Action, { roleIds: number[]; userIds: number[] }> = {
+  // Approve / reject Market Products (marketplace) redemptions: evolve_admin (8), marketing_manager (4)
+  [ACTIONS.MARKET_PRODUCT_REDEMPTION_APPROVAL]: { roleIds: [8, 4], userIds: [] },
+};
+
+export const hasActionPermission = (
+  user: { userId?: number | string; userRoleId?: number | string } | null | undefined,
+  action: Action
+): boolean => {
+  const grant = ACTION_PERMISSIONS[action];
+  if (!grant || !user) return false;
+  return grant.roleIds.includes(Number(user.userRoleId)) || grant.userIds.includes(Number(user.userId));
+};
+
 // Get allowed modules for a specific roleId
 export const getAllowedModules = (roleId: number | string | null | undefined): string[] => {
   if (!roleId) return [];

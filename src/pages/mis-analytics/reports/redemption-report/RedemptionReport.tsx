@@ -7,6 +7,9 @@ import { mapRedemptionRow } from "../../../../utils/reportExport";
 import ViewImageModal from "../../../tickets/components/ViewImageModal";
 import { toast } from "react-toastify";
 
+// Shape returned by GET amazon-market/delivery-statuses (backend DELIVERY_STATUS_CONFIG)
+type DeliveryStatusOption = { value: string; label: string; selectable: boolean };
+
 const RedemptionReport = () => {
     const [fromDate, setFromDate] = useState("");
     const [toDate, setToDate] = useState("");
@@ -21,7 +24,7 @@ const RedemptionReport = () => {
     // Update Status Modal State
     const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
     const [selectedRedemption, setSelectedRedemption] = useState<any>(null);
-    const [deliveryStatuses, setDeliveryStatuses] = useState<string[]>([]);
+    const [deliveryStatuses, setDeliveryStatuses] = useState<DeliveryStatusOption[]>([]);
     const [selectedStatus, setSelectedStatus] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -45,7 +48,7 @@ const RedemptionReport = () => {
                 <span
                     className={`px-3 py-1 rounded-full text-xs font-semibold ${row.statusColor}`}
                 >
-                    {row.redemptionStatus}
+                    {row.displayStatus || row.redemptionStatus}
                 </span>
             )
         },
@@ -91,9 +94,11 @@ const RedemptionReport = () => {
     ];
 
     const getStatusColor = (value: string) => {
-        if (value === "APPROVED") return "bg-green-100 text-green-600";
-        if (value === "PENDING") return "bg-yellow-100 text-yellow-600";
-        if (value === "REJECTED") return "bg-red-100 text-red-600";
+        const v = (value || "").toUpperCase();
+        if (v === "APPROVED" || v === "DELIVERED") return "bg-green-100 text-green-600";
+        if (v === "DISPATCHED") return "bg-blue-100 text-blue-600";
+        if (v === "PENDING") return "bg-yellow-100 text-yellow-600";
+        if (v === "REJECTED") return "bg-red-100 text-red-600";
         return "";
     };
 
@@ -113,7 +118,10 @@ const RedemptionReport = () => {
 
             const mapped = res.data.reportList.map((item: any) => ({
                 ...mapRedemptionRow(item),
-                statusColor: getStatusColor(item.redemptionStatus),
+                deliveryStatus: item.deliveryStatus,
+                // from the API: delivery label (Dispatched/Delivered) once set, otherwise the redemption status
+                displayStatus: item.displayStatus,
+                statusColor: getStatusColor(item.displayStatus || item.redemptionStatus),
             }));
 
             setTableData(mapped);
@@ -149,22 +157,26 @@ const RedemptionReport = () => {
 
     const handleOpenUpdateModal = async (redemption: any) => {
         setSelectedRedemption(redemption);
-        setSelectedStatus(redemption.redemptionStatus); // Set initial status
         setIsUpdateModalOpen(true);
         setActiveMenuId(null);
 
-        // Fetch statuses if not already fetched
-        if (deliveryStatuses.length === 0) {
+        let statuses = deliveryStatuses;
+        if (statuses.length === 0) {
             try {
-                const statuses = await getDeliveryStatuses();
-                if (statuses && Array.isArray(statuses.data)) {
-                    setDeliveryStatuses(statuses.data);
+                const res = await getDeliveryStatuses();
+                if (Array.isArray(res?.data)) {
+                    statuses = res.data;
+                    setDeliveryStatuses(statuses);
                 }
             } catch (error) {
                 console.error("Failed to fetch delivery statuses", error);
                 toast.error("Failed to load delivery statuses");
             }
         }
+
+        // Pre-select the current delivery status if an admin can set it (the redemption status is never a delivery option)
+        const current = redemption.deliveryStatus || redemption.products?.[0]?.deliveryStatus;
+        setSelectedStatus(statuses.some(o => o.selectable && o.value === current) ? current : "");
     };
 
     const handleUpdateStatus = async () => {
@@ -176,12 +188,12 @@ const RedemptionReport = () => {
                 status: selectedStatus,
                 redemptionId: selectedRedemption.redemptionId
             });
-            toast.success("Redemption status updated successfully");
+            toast.success("Delivery status updated successfully");
             setIsUpdateModalOpen(false);
             fetchReport(); // Refresh data
-        } catch (error) {
+        } catch (error: any) {
             console.error("Failed to update status", error);
-            toast.error("Failed to update status");
+            toast.error(error?.response?.data?.message || "Failed to update status");
         } finally {
             setIsSubmitting(false);
         }
@@ -342,7 +354,7 @@ const RedemptionReport = () => {
                                                     product.deliveryStatus === 'Shipping' ? 'bg-blue-100 text-blue-700' :
                                                         'bg-yellow-100 text-yellow-700'
                                                     }`}>
-                                                    {product.deliveryStatus || "Pending"}
+                                                    {product.deliveryStatusLabel || product.deliveryStatus}
                                                 </span>
                                                 <p className="text-sm font-medium text-gray-900 mt-1">₹{product.value}</p>
                                             </div>
@@ -367,9 +379,9 @@ const RedemptionReport = () => {
                                     onChange={(e) => setSelectedStatus(e.target.value)}
                                 >
                                     <option value="">Select Status</option>
-                                    {deliveryStatuses.map((status) => (
-                                        <option key={status} value={status}>
-                                            {status}
+                                    {deliveryStatuses.filter((opt) => opt.selectable).map((opt) => (
+                                        <option key={opt.value} value={opt.value}>
+                                            {opt.label}
                                         </option>
                                     ))}
                                 </select>

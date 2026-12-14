@@ -6,6 +6,8 @@ import * as XLSX from "xlsx";
 import { toast } from "react-toastify";
 import { getRedemptionHistory, updateRedemptionStatus } from "../../../services/ApiService";
 import ExporterButton from "../../../components/ExportButton";
+import { useAppSelector } from "../../../redux/hooks";
+import { ACTIONS, hasActionPermission } from "../../../values/roleModuleRules";
 
 interface ProcessRedemption {
     id: string;
@@ -36,6 +38,10 @@ const ProcessRedemption: React.FC = () => {
     const [page, setPage] = useState(1);
     const limit = 10;
     const [totalCount, setTotalCount] = useState(0);
+    // Every row here is a Market Products redemption (see MANUAL_REDEMPTION_MODES). The backend enforces
+    // the same rule; this only hides the actions from users who cannot perform them.
+    const user = useAppSelector((state) => state.user.userData);
+    const canProcess = hasActionPermission(user, ACTIONS.MARKET_PRODUCT_REDEMPTION_APPROVAL);
 
     const fetchRedemptionHistory = async () => {
         try {
@@ -52,17 +58,17 @@ const ProcessRedemption: React.FC = () => {
             const formatted: ProcessRedemption[] = res.data.reportList
                 .filter((item: any) => MANUAL_REDEMPTION_MODES.includes(item.redemptionMode))
                 .map((item: any) => ({
-                id: item.redemptionRef,
-                slno: item.slno,
-                redemptionRef: item.redemptionRef,
-                userName: item.userName,
-                userMobile: item.userMobile,
-                userRole: item.userRole,
-                redeemedPoints: item.redeemedPoints,
-                createdAt: item.createdAt,
-                redemptionMode: item.redemptionMode,
-                redemptionStatus: item.redemptionStatus,
-            }));
+                    id: item.redemptionRef,
+                    slno: item.slno,
+                    redemptionRef: item.redemptionRef,
+                    userName: item.userName,
+                    userMobile: item.userMobile,
+                    userRole: item.userRole,
+                    redeemedPoints: item.redeemedPoints,
+                    createdAt: item.createdAt,
+                    redemptionMode: item.redemptionMode,
+                    redemptionStatus: item.redemptionStatus,
+                }));
             setData(formatted);
             setTotalCount(res.data.totalCount);
             setLoading(false);
@@ -77,6 +83,7 @@ const ProcessRedemption: React.FC = () => {
     }, [page]);
 
     const handleApprove = () => {
+        if (!canProcess) return;
         if (selectedRows.length === 0) {
             toast.error("Please select at least one request");
             return;
@@ -86,6 +93,7 @@ const ProcessRedemption: React.FC = () => {
     };
 
     const handleReject = () => {
+        if (!canProcess) return;
         if (selectedRows.length === 0) {
             toast.error("Please select at least one request");
             return;
@@ -114,16 +122,16 @@ const ProcessRedemption: React.FC = () => {
             const mapped = res.data.reportList
                 .filter((item: any) => MANUAL_REDEMPTION_MODES.includes(item.redemptionMode))
                 .map((item: any) => ({
-                slno: item.slno,
-                redemptionRef: item.redemptionRef,
-                userName: item.userName,
-                userMobile: item.userMobile,
-                userRole: item.userRole,
-                redeemedPoints: item.redeemedPoints,
-                createdAt: item.createdAt,
-                redemptionMode: item.redemptionMode,
-                redemptionStatus: item.redemptionStatus,
-            }));
+                    slno: item.slno,
+                    redemptionRef: item.redemptionRef,
+                    userName: item.userName,
+                    userMobile: item.userMobile,
+                    userRole: item.userRole,
+                    redeemedPoints: item.redeemedPoints,
+                    createdAt: item.createdAt,
+                    redemptionMode: item.redemptionMode,
+                    redemptionStatus: item.redemptionStatus,
+                }));
             return mapped;
         } catch (err) {
             console.error("EXPORT ERROR:", err);
@@ -199,75 +207,84 @@ const ProcessRedemption: React.FC = () => {
                 <div className="flex justify-between items-center mb-6">
                     <div>
                         <h3 className="text-lg font-semibold text-gray-900">Pending Redemption Requests</h3>
-                        <p className="text-xs text-gray-500 mt-1">
+                        {/* <p className="text-xs text-gray-500 mt-1">
                             Market Products only. UPI and Bank Transfer redemptions are paid out automatically.
                         </p>
-                        {selectedRows.length > 0 && (
+                        {!canProcess && (
+                            <p className="text-xs text-amber-600 mt-1">
+                                View only: approving or rejecting Market Products redemptions is restricted to authorized roles.
+                            </p>
+                        )}
+                        {canProcess && selectedRows.length > 0 && (
                             <p className="text-sm text-blue-600 mt-1">
                                 {selectedRows.length} selected
                             </p>
-                        )}
+                        )} */}
                     </div>
 
                     <div className="flex items-center space-x-3 relative">
-                        <button
-                            onClick={handleApprove}
-                            disabled={selectedRows.length === 0}
-                            className={`px-3 py-1 bg-green-600 text-white text-sm rounded-lg transition ${selectedRows.length === 0 ? "opacity-50 cursor-not-allowed" : "hover:bg-green-700"
-                                }`}
-                        >
-                            Approve
-                        </button>
+                        {canProcess && (<>
+                            <button
+                                onClick={handleApprove}
+                                disabled={selectedRows.length === 0}
+                                className={`px-3 py-1 bg-green-600 text-white text-sm rounded-lg transition ${selectedRows.length === 0 ? "opacity-50 cursor-not-allowed" : "hover:bg-green-700"
+                                    }`}
+                            >
+                                Approve
+                            </button>
 
-                        <button
-                            onClick={handleReject}
-                            disabled={selectedRows.length === 0}
-                            className={`px-3 py-1 bg-red-600 text-white text-sm rounded-lg transition ${selectedRows.length === 0 ? "opacity-50 cursor-not-allowed" : "hover:bg-red-700"
-                                }`}
-                        >
-                            Reject
-                        </button>
+                            <button
+                                onClick={handleReject}
+                                disabled={selectedRows.length === 0}
+                                className={`px-3 py-1 bg-red-600 text-white text-sm rounded-lg transition ${selectedRows.length === 0 ? "opacity-50 cursor-not-allowed" : "hover:bg-red-700"
+                                    }`}
+                            >
+                                Reject
+                            </button>
+                        </>)}
 
                         <ExporterButton
                             exporter={fileExporter}
                             reportName="Process Redemption"
                         />
 
-                        {/* 3 DOTS MENU */}
-                        <div className="relative" ref={menuRef}>
-                            <button
-                                type="button"
-                                onClick={() => setMenuOpen(!menuOpen)}
-                                aria-label="More options"
-                                className="px-3 py-1 border border-gray-300 rounded-lg hover:bg-gray-50"
-                            >
-                                <i className="fas fa-ellipsis-v"></i>
-                            </button>
+                        {/* 3 DOTS MENU (bulk approve / reject by Excel) */}
+                        {canProcess && (
+                            <div className="relative" ref={menuRef}>
+                                <button
+                                    type="button"
+                                    onClick={() => setMenuOpen(!menuOpen)}
+                                    aria-label="More options"
+                                    className="px-3 py-1 border border-gray-300 rounded-lg hover:bg-gray-50"
+                                >
+                                    <i className="fas fa-ellipsis-v"></i>
+                                </button>
 
-                            {menuOpen && (
-                                <div className="absolute right-0 mt-2 w-40 bg-white rounded-lg shadow-lg border py-2 z-50">
-                                    <button
-                                        onClick={() => {
-                                            setMenuOpen(false);
-                                            setShowExcelUpload(true);
-                                        }}
-                                        className="w-full text-left px-4 py-2 text-sm hover:bg-gray-100"
-                                    >
-                                        Upload Excel
-                                    </button>
+                                {menuOpen && (
+                                    <div className="absolute right-0 mt-2 w-40 bg-white rounded-lg shadow-lg border py-2 z-50">
+                                        <button
+                                            onClick={() => {
+                                                setMenuOpen(false);
+                                                setShowExcelUpload(true);
+                                            }}
+                                            className="w-full text-left px-4 py-2 text-sm hover:bg-gray-100"
+                                        >
+                                            Upload Excel
+                                        </button>
 
-                                    <button
-                                        onClick={() => {
-                                            setMenuOpen(false);
-                                            downloadExcelFormat();
-                                        }}
-                                        className="w-full text-left px-4 py-2 text-sm hover:bg-gray-100"
-                                    >
-                                        Download Format
-                                    </button>
-                                </div>
-                            )}
-                        </div>
+                                        <button
+                                            onClick={() => {
+                                                setMenuOpen(false);
+                                                downloadExcelFormat();
+                                            }}
+                                            className="w-full text-left px-4 py-2 text-sm hover:bg-gray-100"
+                                        >
+                                            Download Format
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        )}
                     </div>
                 </div>
 
@@ -278,14 +295,14 @@ const ProcessRedemption: React.FC = () => {
                     totalRows={totalCount}
                     currentPage={page}
                     onPageChange={(newPage) => setPage(newPage)}
-                    selectable
+                    selectable={canProcess}
                     selectedRows={selectedRows}
                     onSelectionChange={setSelectedRows}
                 />
             </div>
 
             <ConfirmRedemption
-                isOpen={showConfirmPopup}
+                isOpen={canProcess && showConfirmPopup}
                 onClose={() => setShowConfirmPopup(false)}
                 selectedData={selectedRows}
                 action={currentAction}
@@ -293,7 +310,7 @@ const ProcessRedemption: React.FC = () => {
             />
 
             <ExcelUpload
-                isOpen={showExcelUpload}
+                isOpen={canProcess && showExcelUpload}
                 onClose={() => setShowExcelUpload(false)}
             />
         </div>
