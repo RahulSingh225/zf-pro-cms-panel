@@ -334,7 +334,7 @@ const Member360TabContent: React.FC = () => {
                                 />
                                 <KpiCard
                                     label="Lifetime Redeemed"
-                                    value={`${Number(selectedMember.lifetimeRedeemed ?? 0).toLocaleString()} pts`}
+                                    value={`${Number(String(selectedMember.lifetimeRedeemed ?? 0).replace(/,/g, "")).toLocaleString()} pts`}
                                     accent="text-amber-700"
                                 />
                                 <KpiCard

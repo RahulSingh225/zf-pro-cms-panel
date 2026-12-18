@@ -53,72 +53,62 @@ const CategorySalesChart: React.FC<CategorySalesChartProps> = ({ filters }) => {
             chart = echarts.init(chartRef.current);
         }
 
-        const labels = categories.map((c) => c.category);
-        const values = categories.map((c) => c.amount);
+        // Largest on top: echarts draws category axes bottom-up, so reverse a descending sort.
+        const sorted = [...categories].sort((x, y) => y.amount - x.amount).reverse();
+        const total = sorted.reduce((acc, c) => acc + (c.amount || 0), 0);
+        const shareOf = (v: number) => (total > 0 ? ((v / total) * 100).toFixed(2) : "0.00");
 
         const option: echarts.EChartsOption = {
             tooltip: {
-                trigger: "axis",
-                axisPointer: { type: "shadow" },
-                formatter: (params: any) => {
-                    const item = params[0];
-                    return `<div class="font-sans">
-                        <span class="font-semibold text-gray-800">${item.name}</span><br/>
-                        Scans: <span class="font-bold text-blue-600">${item.value}</span>
-                    </div>`;
-                },
+                trigger: "item",
+                backgroundColor: "#FFFFFF",
+                borderColor: "#E2E8F0",
+                borderWidth: 1,
+                padding: [8, 12],
+                textStyle: { color: "#334155", fontSize: 12 },
+                extraCssText: "box-shadow: 0 4px 12px rgba(15,23,42,0.08); border-radius: 8px;",
+                formatter: (p: any) =>
+                    `<div style="font-weight:600;color:#0F172A;margin-bottom:2px">${p.name}</div>` +
+                    `Scans: <b>${Number(p.value).toLocaleString()}</b> · ${shareOf(Number(p.value))}%`,
             },
-            grid: {
-                left: "3%",
-                right: "4%",
-                bottom: "18%",
-                top: "12%",
-                containLabel: true,
-            },
+            grid: { left: 8, right: 56, top: 4, bottom: 4, containLabel: true },
             xAxis: {
+                type: "value",
+                minInterval: 1,
+                axisLine: { show: false },
+                axisTick: { show: false },
+                axisLabel: { show: false },
+                splitLine: { lineStyle: { color: "#F1F5F9" } },
+            },
+            yAxis: {
                 type: "category",
-                data: labels,
+                data: sorted.map((c) => c.category),
                 axisLine: { show: false },
                 axisTick: { show: false },
                 axisLabel: {
-                    color: "#94A3B8",
-                    fontSize: 11,
-                    fontWeight: 500,
-                    interval: 0,       // force show all labels
-                    rotate: 20,        // slight tilt to prevent overlap
-                    overflow: "truncate",
-                    width: 80,
-                },
-            },
-            yAxis: {
-                type: "value",
-                minInterval: 1,
-                splitLine: {
-                    lineStyle: {
-                        color: "#F1F5F9",
-                        type: "dashed",
-                    },
-                },
-                axisLabel: {
-                    color: "#94A3B8",
+                    color: "#475569",
                     fontSize: 12,
-                    formatter: (val: number) => Math.round(val).toString(),
+                    fontWeight: 500,
+                    width: 130,
+                    overflow: "truncate",
                 },
             },
             series: [
                 {
                     type: "bar",
-                    data: values,
-                    barWidth: "35%",
-                    itemStyle: {
-                        borderRadius: [8, 8, 0, 0],
-                        color: (params: any) => {
-                            const total = values.length;
-                            if (total > 3 && params.dataIndex >= total - 2) {
-                                return "#F04438"; // Coral Red
-                            }
-                            return "#1E64E2"; // Vibrant Blue
-                        },
+                    data: sorted.map((c) => c.amount),
+                    barMaxWidth: 18,
+                    showBackground: true,
+                    backgroundStyle: { color: "#F8FAFC", borderRadius: 4 },
+                    itemStyle: { color: "#1E64E2", borderRadius: [0, 4, 4, 0] },
+                    emphasis: { itemStyle: { color: "#1A56C4" } },
+                    label: {
+                        show: true,
+                        position: "right",
+                        color: "#334155",
+                        fontSize: 12,
+                        fontWeight: 600,
+                        formatter: (p: any) => Number(p.value).toLocaleString(),
                     },
                 },
             ],
@@ -135,10 +125,11 @@ const CategorySalesChart: React.FC<CategorySalesChartProps> = ({ filters }) => {
     }, [categories, loading]);
 
     return (
-        <div className="bg-white shadow-md rounded-xl p-6 border border-gray-100 w-full flex flex-col justify-between">
-            <h2 className="text-lg font-semibold text-gray-800 mb-4">
-                Scans By Product Category
-            </h2>
+        <div className="bg-white shadow-sm rounded-xl p-6 border border-gray-100 w-full flex flex-col">
+            <div className="mb-4">
+                <h2 className="text-lg font-semibold text-gray-800">Scans by Product Category</h2>
+                <p className="text-xs text-gray-400 mt-0.5">Successful scans per category · hover for share</p>
+            </div>
 
             {loading ? (
                 <div className="h-72 flex items-center justify-center text-gray-400 text-sm">
@@ -149,7 +140,7 @@ const CategorySalesChart: React.FC<CategorySalesChartProps> = ({ filters }) => {
                     No scans data available by category
                 </div>
             ) : (
-                <div ref={chartRef} className="w-full h-72" />
+                <div ref={chartRef} className="w-full" style={{ height: Math.max(220, categories.length * 34) }} />
             )}
         </div>
     );

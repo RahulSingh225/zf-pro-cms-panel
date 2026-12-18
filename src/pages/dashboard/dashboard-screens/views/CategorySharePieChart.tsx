@@ -76,7 +76,7 @@ const CategorySharePieChart: React.FC = () => {
 
         const pieData = categories.map((item, idx) => ({
             name: item.category,
-            value: item.percentage || item.scanCount,
+            value: item.scanCount,
             itemStyle: {
                 color: COLOR_PALETTE[idx % COLOR_PALETTE.length],
             },
@@ -85,7 +85,11 @@ const CategorySharePieChart: React.FC = () => {
         const option: echarts.EChartsOption = {
             tooltip: {
                 trigger: "item",
-                formatter: "{b}: <b>{c}%</b>",
+                formatter: (p: any) => {
+                    const item = categories.find((c) => c.category === p.name);
+                    const pct = item ? Number(item.percentage).toFixed(2) : "0.00";
+                    return `${p.name}<br/>Scans: <b>${Number(p.value).toLocaleString()}</b> · <b>${pct}%</b>`;
+                },
             },
             legend: {
                 orient: "vertical",
@@ -95,8 +99,9 @@ const CategorySharePieChart: React.FC = () => {
                 itemGap: 12,
                 formatter: (name: string) => {
                     const item = categories.find((c) => c.category === name);
-                    const pct = item ? item.percentage : 0;
-                    return `{name|${name}}  {pct|${pct}%}`;
+                    const pct = item ? Number(item.percentage).toFixed(2) : "0.00";
+                    const scans = item ? Number(item.scanCount).toLocaleString() : "0";
+                    return `{name|${name}}  {count|${scans}}  {pct|(${pct}%)}`;
                 },
                 textStyle: {
                     rich: {
@@ -105,10 +110,15 @@ const CategorySharePieChart: React.FC = () => {
                             fontSize: 13,
                             fontWeight: 500,
                         },
-                        pct: {
+                        count: {
                             color: "#0F172A",
                             fontSize: 13,
                             fontWeight: 700,
+                        },
+                        pct: {
+                            color: "#64748B",
+                            fontSize: 12,
+                            fontWeight: 600,
                         },
                     },
                 },
@@ -118,7 +128,18 @@ const CategorySharePieChart: React.FC = () => {
                     type: "pie",
                     radius: ["0%", "75%"],
                     center: ["35%", "50%"],
-                    label: { show: false },
+                    itemStyle: { borderColor: "#FFFFFF", borderWidth: 2 },
+                    label: {
+                        show: true,
+                        position: "inside",
+                        color: "#FFFFFF",
+                        fontSize: 11,
+                        fontWeight: 600,
+                        // Skip labels on slivers too thin to hold text; the legend still lists them.
+                        formatter: (p: any) =>
+                            p.percent >= 5 ? `${Number(p.value).toLocaleString()}\n${Number(p.percent).toFixed(2)}%` : "",
+                        lineHeight: 14,
+                    },
                     emphasis: {
                         scale: true,
                         scaleSize: 6,

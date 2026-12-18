@@ -53,7 +53,9 @@ const TopRankingsRow: React.FC = () => {
 
             setMechanics(mechRes?.data?.data || []);
             // setDealers(dealerRes?.data?.data || []); // commented out
-            setProducts(prodRes?.data?.data || []);
+            // Highest share first, whatever order the API returns.
+            const prodList: ProductItem[] = prodRes?.data?.data || [];
+            setProducts([...prodList].sort((a, b) => (b.percentage || 0) - (a.percentage || 0)));
         } catch (error) {
             console.error("Error fetching top rankings:", error);
         } finally {

@@ -34,6 +34,8 @@ const ZonePerformanceCard: React.FC = () => {
     const totalScans = data.reduce((acc, item) => acc + (item.scans ?? item.sales ?? 0), 0);
     const totalMembers = data.reduce((acc, item) => acc + (item.registrations ?? item.members ?? 0), 0);
     const totalActive = data.reduce((acc, item) => acc + (item.active ?? 0), 0);
+    // Share is by scans, so sorting by scans puts the highest share on top.
+    const sortedData = [...data].sort((a, b) => (b.scans ?? b.sales ?? 0) - (a.scans ?? a.sales ?? 0));
 
     return (
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
@@ -70,11 +72,11 @@ const ZonePerformanceCard: React.FC = () => {
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-50">
-                            {data.map((row) => {
+                            {sortedData.map((row) => {
                                 const rowScans = row.scans ?? row.sales ?? 0;
                                 const rowMembers = row.registrations ?? row.members ?? 0;
                                 const rowActive = row.active ?? 0;
-                                const share = totalScans > 0 ? Math.round((rowScans / totalScans) * 100) : 0;
+                                const share = totalScans > 0 ? (rowScans / totalScans) * 100 : 0;
                                 return (
                                     <tr key={row.zone} className="hover:bg-gray-50/60 transition-colors">
                                         <td className="py-3 pl-2 font-medium text-gray-800 flex items-center gap-2">
@@ -98,8 +100,8 @@ const ZonePerformanceCard: React.FC = () => {
                                                         style={{ width: `${share}%` }}
                                                     />
                                                 </div>
-                                                <span className="text-xs font-semibold text-gray-500 w-8 text-right">
-                                                    {share}%
+                                                <span className="text-xs font-semibold text-gray-500 w-14 text-right tabular-nums">
+                                                    {share.toFixed(2)}%
                                                 </span>
                                             </div>
                                         </td>
