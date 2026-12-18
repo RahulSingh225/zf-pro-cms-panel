@@ -1169,11 +1169,6 @@ const ManageWorkshop: React.FC = () => {
                 onClose={() => setAddOpen(false)}
                 onSuccess={() => fetchWorkshops(1, debouncedSearch)}
             />
-            <AddWorkshopModal
-                isOpen={addOpen}
-                onClose={() => setAddOpen(false)}
-                onSuccess={() => fetchWorkshops(1, debouncedSearch)}
-            />
             <BulkUploadModal
                 isOpen={uploadOpen}
                 onClose={() => setUploadOpen(false)}

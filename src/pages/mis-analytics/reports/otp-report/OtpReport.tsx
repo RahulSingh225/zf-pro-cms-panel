@@ -77,7 +77,6 @@ const OtpReport = () => {
         { key: "userMobile", label: "Mobile" },
         { key: "userEmail", label: "Email" },
         { key: "otpType", label: "OTP Type", format: (value: any) => formatOtpType(value) },
-        { key: "otpType", label: "OTP Type", format: (value: any) => formatOtpType(value) },
         { key: "isVerified", label: "Verified" },
         { key: "expiryAt", label: "Expiry Time" },
         { key: "createdAt", label: "Created At" },

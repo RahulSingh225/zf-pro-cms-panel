@@ -77,8 +77,6 @@ const KycReport = () => {
         // { key: "dateOfBirth", label: "Date of Birth", format: (value: any) => formatDob(value) },
         // { key: "dateOfBirth", label: "Date of Birth", format: (value: any) => formatDob(value) },
         { key: "dateOfBirth", label: "Date of Birth", format: (value: any) => value ? new Date(value).toISOString().split('T')[0] : 'N/A' },
-        // { key: "dateOfBirth", label: "Date of Birth", format: (value: any) => formatDob(value) },
-        // { key: "dateOfBirth", label: "Date of Birth", format: (value: any) => formatDob(value) },
         {
             key: "createdAt",
             label: "Created At",
