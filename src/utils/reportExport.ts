@@ -67,7 +67,7 @@ export const formatDob = (value: any): string => {
 };
 
 export const formatRegisteredUserStatus = (value: any) => {
-    if (value === "active_members") return "Active User";
+    if (value === "active_members" || value === "none") return "Active User";
     if (value === "digilocker") return "Digilocker Pending";
     if (value === "kyc") return "KYC Document Upload Pending";
     if (value === "incomplete-registration") return "Address and Profile";
@@ -80,7 +80,7 @@ export const formatRegisteredUserStatus = (value: any) => {
 };
 
 export const formatKycStatus = (value: any) => {
-    if (value === "active_members") return "Active User";
+    if (value === "active_members" || value === "none") return "Active User";
     if (value === "digilocker") return "Digilocker Pending";
     if (value === "kyc") return "KYC Document Upload Pending";
     if (value === "incomplete-registration") return "Address and Profile";

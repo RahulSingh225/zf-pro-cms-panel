@@ -46,6 +46,7 @@ export const roleModuleAccess: Record<number, string[]> = {
 };
 
 
+
 // Get allowed routes for a specific roleId
 export const getAllowedRoutes = (roleId: number | string | null | undefined): string[] => {
   if (!roleId) return [];

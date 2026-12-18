@@ -26,12 +26,16 @@ const QRTransactionReport = () => {
         { key: "userCode", label: "User ID" },
         { key: "userName", label: "User Name" },
         { key: "gender", label: "Gender" },
+        { key: "gender", label: "Gender" },
         { key: "email", label: "Email" },
         { key: "phone", label: "Phone" },
         { key: "latitude", label: "Latitude" },
         { key: "longitude", label: "Longitude" },
         { key: "address", label: "Address" },
         { key: "city", label: "City" },
+        { key: "state", label: "State" },
+        { key: "country", label: "Country" },
+        { key: "workshopName", label: "Workshop Name" }
         { key: "state", label: "State" },
         { key: "country", label: "Country" },
         { key: "workshopName", label: "Workshop Name" }

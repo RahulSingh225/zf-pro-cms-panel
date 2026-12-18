@@ -231,7 +231,7 @@ const RegisteredUsersReport = () => {
                             onChange={(e) => handleStatusChange(e.target.value)}
                         >
                             <option value="">All</option>
-                            <option value="active_members">Active User</option>
+                            <option value="none">Active User</option>
                             <option value="digilocker">Digilocker pending</option>
                             <option value="kyc">KYC document upload pending</option>
                             <option value="incomplete-profile">Address and profile</option>

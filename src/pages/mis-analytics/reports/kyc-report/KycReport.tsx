@@ -75,7 +75,9 @@ const KycReport = () => {
         { key: "status", label: "Status" },
         { key: "kycVerified", label: "KYC Verified" },
         // { key: "dateOfBirth", label: "Date of Birth", format: (value: any) => formatDob(value) },
+        // { key: "dateOfBirth", label: "Date of Birth", format: (value: any) => formatDob(value) },
         { key: "dateOfBirth", label: "Date of Birth", format: (value: any) => value ? new Date(value).toISOString().split('T')[0] : 'N/A' },
+        // { key: "dateOfBirth", label: "Date of Birth", format: (value: any) => formatDob(value) },
         // { key: "dateOfBirth", label: "Date of Birth", format: (value: any) => formatDob(value) },
         {
             key: "createdAt",
@@ -328,7 +330,7 @@ const KycReport = () => {
                             onChange={(e) => setStatus(e.target.value)}
                         >
                             <option value="">All</option>
-                            <option value="active_members">Active User</option>
+                            <option value="none">Active User</option>
                             <option value="digilocker">Digilocker pending</option>
                             <option value="kyc">KYC document upload pending</option>
                             <option value="incomplete-registration">Address and profile</option>

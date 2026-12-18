@@ -5,6 +5,8 @@ import { getAllowedModules } from '../values/roleModuleRules';
 
 
 
+
+
 interface LayoutProps {
     children: React.ReactNode;
     sidebarProps?: any;
@@ -64,6 +66,7 @@ export const navItems: NavItem[] = [
     { id: 'product-catalogue', label: 'Product Catalogue', icon: 'fas fa-book-open', path: '/product-catalogue' },
     { id: 'service-config', label: 'Service Config', icon: 'fas fa-sliders-h', path: '/service-config' },
 ];
+
 
 
 export const Layout: React.FC<LayoutProps> = ({

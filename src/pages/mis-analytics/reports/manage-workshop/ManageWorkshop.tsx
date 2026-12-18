@@ -411,10 +411,9 @@ const AddWorkshopModal: React.FC<{
     };
 
     const inputCls = (field: string) =>
-        `w-full border rounded-lg px-3 py-2 text-sm outline-none transition focus:ring-2 ${
-            errors[field]
-                ? "border-red-400 focus:ring-red-200"
-                : "border-gray-300 focus:ring-blue-200 focus:border-blue-400"
+        `w-full border rounded-lg px-3 py-2 text-sm outline-none transition focus:ring-2 ${errors[field]
+            ? "border-red-400 focus:ring-red-200"
+            : "border-gray-300 focus:ring-blue-200 focus:border-blue-400"
         }`;
 
     if (!isOpen) return null;
@@ -1165,6 +1164,11 @@ const ManageWorkshop: React.FC = () => {
             )}
 
             {/* Modals */}
+            <AddWorkshopModal
+                isOpen={addOpen}
+                onClose={() => setAddOpen(false)}
+                onSuccess={() => fetchWorkshops(1, debouncedSearch)}
+            />
             <AddWorkshopModal
                 isOpen={addOpen}
                 onClose={() => setAddOpen(false)}

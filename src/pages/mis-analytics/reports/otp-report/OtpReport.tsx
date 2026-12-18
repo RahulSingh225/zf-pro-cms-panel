@@ -45,6 +45,28 @@ const OtpReport = () => {
         return value;
     };
 
+    // Converts slug OTP type values to proper human-readable labels
+    // e.g. 'forgot-password' → 'Forgot Password', 'verify-mobile' → 'Verify Mobile'
+    const formatOtpType = (value: any): string => {
+        if (!value) return '-';
+        const knownMap: Record<string, string> = {
+            'forgot-password': 'Forgot Password',
+            'verify-mobile': 'Verify Mobile',
+            'verify-email': 'Verify Email',
+            'login-otp': 'Login OTP',
+            'registration': 'Registration',
+            'resend-otp': 'Resend OTP',
+            'change-password': 'Change Password',
+            'tds-consent': 'TDS Consent',
+        };
+        if (knownMap[value]) return knownMap[value];
+        // Generic fallback: split on hyphens/underscores and Title Case each word
+        return String(value)
+            .split(/[-_]+/)
+            .map((w: string) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+            .join(' ');
+    };
+
     // =======================================
     //   TABLE COLUMNS
     // =======================================
@@ -54,6 +76,7 @@ const OtpReport = () => {
         { key: "userName", label: "User Name" },
         { key: "userMobile", label: "Mobile" },
         { key: "userEmail", label: "Email" },
+        { key: "otpType", label: "OTP Type", format: (value: any) => formatOtpType(value) },
         { key: "otpType", label: "OTP Type", format: (value: any) => formatOtpType(value) },
         { key: "isVerified", label: "Verified" },
         { key: "expiryAt", label: "Expiry Time" },

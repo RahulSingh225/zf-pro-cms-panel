@@ -1,10 +1,15 @@
 import React, { FC, useRef } from "react";
 import { ChevronDown, QrCode } from "lucide-react";
 
+interface SkuOption {
+  skuName: string;
+  skuCode: string;
+}
+
 interface GenerateQRCodesProps {
   categories: string[];          // Category names
   subCategories: string[];       // Subcategory names based on selected category
-  skuList: string[];             // SKU names based on selected subcategory
+  skuList: SkuOption[];          // SKU objects with name and code
   isSubCategoriesLoading?: boolean;
   isSkusLoading?: boolean;
   hasSelectedCategory?: boolean;
@@ -157,8 +162,8 @@ const GenerateQRCodes: FC<GenerateQRCodesProps> = ({
                     : "Select SKU"}
               </option>
               {skuList.map((sku) => (
-                <option key={sku} value={sku}>
-                  {sku}
+                <option key={sku.skuCode} value={sku.skuName}>
+                  {sku.skuName} ({sku.skuCode})
                 </option>
               ))}
             </SelectField>
