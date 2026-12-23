@@ -18,10 +18,12 @@ import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import RefreshIcon from '@mui/icons-material/Refresh';
+import DownloadIcon from '@mui/icons-material/Download';
+import * as XLSX from 'xlsx';
 import { toast } from 'react-toastify';
 import TopBar from '../../layouts/top-bar';
 import CustomTable, { Column } from '../../components/CustomTable';
-import { uploadProductCatalogue, getProductCatalogueCategories } from '../../services/ApiService';
+import { uploadProductCatalogue, getProductCatalogueCategories, getProductCatalogueProducts } from '../../services/ApiService';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -51,11 +53,77 @@ interface UploadResult {
     affectedCategories?: string[];
 }
 
+interface ProductItem {
+    id: number;
+    categoryCode: string;
+    categoryName: string;
+    partNumber: string;
+    makerName: string | null;
+    modelName: string | null;
+    description: string;
+}
+
 interface CategoryItem {
     categoryCode: string;
     categoryName: string;
     skuCount: number;
 }
+
+// ─── Template & local pre-check ───────────────────────────────────────────────
+
+const REQUIRED_HEADERS = ['Part number', 'Brand', 'Model', 'product description'] as const;
+const norm = (v: unknown) => String(v ?? '').trim().toLowerCase();
+
+const downloadTemplate = () => {
+    const wb = XLSX.utils.book_new();
+    const sheets: Record<string, string[][]> = {
+        'Brake Pads': [
+            ['BP-1001', 'Bosch', 'Swift 2018', 'Front brake pad set'],
+            ['BP-1002', 'Bosch', 'Baleno 2019', 'Rear brake pad set'],
+        ],
+        'Oil Filters': [['OF-2001', 'Mann', 'City 2020', 'Spin-on oil filter']],
+    };
+    Object.entries(sheets).forEach(([name, rows]) => {
+        const ws = XLSX.utils.aoa_to_sheet([[...REQUIRED_HEADERS], ...rows]);
+        ws['!cols'] = [{ wch: 18 }, { wch: 18 }, { wch: 22 }, { wch: 40 }];
+        XLSX.utils.book_append_sheet(wb, ws, name);
+    });
+    XLSX.writeFile(wb, 'Product_Catalogue_Template.xlsx');
+};
+
+/** Quick in-browser check of the workbook structure. Server dry run remains the source of truth. */
+const checkWorkbook = async (file: File): Promise<string[]> => {
+    const issues: string[] = [];
+    const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+    if (!wb.SheetNames.length) return ['Workbook has no sheets.'];
+    for (const name of wb.SheetNames) {
+        const rows = XLSX.utils.sheet_to_json<any[]>(wb.Sheets[name], { header: 1, defval: '' });
+        if (rows.length < 2) {
+            issues.push(`[${name}] No data rows (sheet will be empty).`);
+            continue;
+        }
+        const header = (rows[0] as unknown[]).map(norm);
+        const idx = REQUIRED_HEADERS.map((h) => header.indexOf(h.toLowerCase()));
+        const missing = REQUIRED_HEADERS.filter((_, i) => idx[i] === -1);
+        if (missing.length) {
+            issues.push(`[${name}] Missing column(s): ${missing.join(', ')}.`);
+            continue;
+        }
+        const seen = new Set<string>();
+        rows.slice(1).forEach((r, i) => {
+            const line = i + 2;
+            if (r.every((c: unknown) => norm(c) === '')) return;
+            const part = norm(r[idx[0]]);
+            if (!part) issues.push(`[${name}] Row ${line}: Part number is empty.`);
+            if (!norm(r[idx[1]])) issues.push(`[${name}] Row ${line}: Brand is empty.`);
+            const key = [part, norm(r[idx[1]]), norm(r[idx[2]])].join('|');
+            if (part && seen.has(key))
+                issues.push(`[${name}] Row ${line}: duplicate Part number + Brand + Model.`);
+            seen.add(key);
+        });
+    }
+    return issues;
+};
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
@@ -65,6 +133,7 @@ const ProductCatalogueUpload: React.FC = () => {
     // Upload form state
     const [file, setFile] = useState<File | null>(null);
     const [isDragging, setIsDragging] = useState(false);
+    const [localIssues, setLocalIssues] = useState<string[] | null>(null);
     const [mode, setMode] = useState<'replace_categories' | 'replace_all'>('replace_categories');
 
     // Preview / upload state
@@ -98,6 +167,60 @@ const ProductCatalogueUpload: React.FC = () => {
         fetchCategories();
     }, [fetchCategories]);
 
+
+    // Catalogue items table state
+    const PAGE_SIZE = 20;
+    const [selectedCategory, setSelectedCategory] = useState<string>(''); // '' = none, 'ALL' = all
+    const [searchInput, setSearchInput] = useState('');
+    const [search, setSearch] = useState('');
+    const [products, setProducts] = useState<ProductItem[]>([]);
+    const [productsTotal, setProductsTotal] = useState(0);
+    const [productsPage, setProductsPage] = useState(1);
+    const [productsLoading, setProductsLoading] = useState(false);
+
+    // ─── Fetch catalogue items ────────────────────────────────────────────────
+
+    const MAX_CODES = 20; // backend limit per request
+    const canSelectAll = categories.length > 0 && categories.length <= MAX_CODES;
+
+    const fetchProducts = useCallback(async () => {
+        if (!selectedCategory) {
+            setProducts([]);
+            setProductsTotal(0);
+            return;
+        }
+        const codes =
+            selectedCategory === 'ALL' ? categories.map((c) => c.categoryCode) : [selectedCategory];
+        if (!codes.length) return;
+        try {
+            setProductsLoading(true);
+            const res = await getProductCatalogueProducts(codes, {
+                page: productsPage,
+                limit: PAGE_SIZE,
+                search: search || undefined,
+            });
+            setProducts(res?.data?.data ?? []);
+            setProductsTotal(res?.data?.pagination?.total ?? 0);
+        } catch (err: any) {
+            toast.error(err?.response?.data?.message || 'Failed to fetch catalogue items');
+        } finally {
+            setProductsLoading(false);
+        }
+    }, [selectedCategory, categories, productsPage, search]);
+
+    useEffect(() => {
+        fetchProducts();
+    }, [fetchProducts]);
+
+    // Debounce search input; reset to page 1 when the query changes
+    useEffect(() => {
+        const t = setTimeout(() => {
+            setSearch(searchInput.trim());
+            setProductsPage(1);
+        }, 400);
+        return () => clearTimeout(t);
+    }, [searchInput]);
+
     // ─── File handling ────────────────────────────────────────────────────────
 
     const handleFileSelect = (selected: File | null) => {
@@ -109,6 +232,10 @@ const ProductCatalogueUpload: React.FC = () => {
         setFile(selected);
         setPreviewResult(null);
         setUploadResult(null);
+        setLocalIssues(null);
+        checkWorkbook(selected)
+            .then(setLocalIssues)
+            .catch(() => setLocalIssues(['Could not read this file. Is it a valid .xlsx?']));
     };
 
     const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -195,24 +322,20 @@ const ProductCatalogueUpload: React.FC = () => {
         previewResult?.errors?.length || previewResult?.sheets?.some((s) => s.error)
     );
 
-    const categoryColumns: Column[] = [
+    const productColumns: Column[] = [
         {
-            key: 'categoryCode',
-            label: 'Code',
-            render: (item: CategoryItem) => (
+            key: 'partNumber',
+            label: 'Part Number',
+            render: (item: ProductItem) => (
                 <code className="text-xs bg-gray-100 px-1.5 py-0.5 rounded font-mono">
-                    {item.categoryCode}
+                    {item.partNumber}
                 </code>
             ),
         },
-        { key: 'categoryName', label: 'Category Name' },
-        {
-            key: 'skuCount',
-            label: 'Distinct Parts',
-            render: (item: CategoryItem) => (
-                <span className="font-semibold text-blue-700">{item.skuCount}</span>
-            ),
-        },
+        { key: 'makerName', label: 'Brand', render: (i: ProductItem) => <span>{i.makerName || '—'}</span> },
+        { key: 'modelName', label: 'Model', render: (i: ProductItem) => <span>{i.modelName || '—'}</span> },
+        { key: 'description', label: 'Description' },
+        { key: 'categoryName', label: 'Category' },
     ];
 
     const displayResult = uploadResult ?? previewResult;
@@ -236,6 +359,55 @@ const ProductCatalogueUpload: React.FC = () => {
                         <code className="bg-gray-100 px-1 rounded text-xs">Brand</code>,{' '}
                         <code className="bg-gray-100 px-1 rounded text-xs">Model</code>,{' '}
                         <code className="bg-gray-100 px-1 rounded text-xs">product description</code>.
+                    </p>
+                </div>
+
+                {/* ── How-to guide ── */}
+                <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6 space-y-4">
+                    <div className="flex items-center justify-between">
+                        <h2 className="text-base font-semibold text-gray-800">
+                            How to prepare your catalogue
+                        </h2>
+                        <Button
+                            variant="outlined"
+                            size="small"
+                            startIcon={<DownloadIcon />}
+                            onClick={downloadTemplate}
+                            className="normal-case"
+                        >
+                            Download template
+                        </Button>
+                    </div>
+                    <ol className="list-decimal list-inside space-y-1.5 text-sm text-gray-700">
+                        <li>Download the template and open it in Excel.</li>
+                        <li>
+                            One <strong>sheet per category</strong>; the sheet name becomes the category
+                            name (e.g. "Brake Pads"). Delete the sample sheets you don't need.
+                        </li>
+                        <li>
+                            Keep the header row exactly as is:{' '}
+                            <code className="bg-gray-100 px-1 rounded text-xs">Part number</code>,{' '}
+                            <code className="bg-gray-100 px-1 rounded text-xs">Brand</code>,{' '}
+                            <code className="bg-gray-100 px-1 rounded text-xs">Model</code>,{' '}
+                            <code className="bg-gray-100 px-1 rounded text-xs">product description</code>.
+                        </li>
+                        <li>
+                            Fill one product per row. Part number and Brand are required; avoid duplicate
+                            Part number + Brand + Model rows.
+                        </li>
+                        <li>Save as <strong>.xlsx</strong> (max 10 MB).</li>
+                        <li>
+                            Select the file below. A quick check runs instantly in your browser, then click{' '}
+                            <strong>Preview (dry run)</strong> to validate on the server — nothing is saved.
+                        </li>
+                        <li>
+                            Review the per-sheet table (rows, parts, skipped, warnings). Fix any blocking
+                            errors and re-preview, then click <strong>Confirm Upload</strong>.
+                        </li>
+                    </ol>
+                    <p className="text-xs text-gray-500">
+                        Tip: use "Replace categories in file" for routine updates; "Replace everything"
+                        deletes the whole catalogue first.
                     </p>
                 </div>
 
@@ -317,6 +489,29 @@ const ProductCatalogueUpload: React.FC = () => {
                         />
                     </div>
 
+                    {/* Local pre-check */}
+                    {file && localIssues && (
+                        localIssues.length === 0 ? (
+                            <div className="rounded-lg bg-green-50 border border-green-200 p-3 text-sm text-green-800">
+                                Quick check passed — structure looks good. Run the dry-run preview next.
+                            </div>
+                        ) : (
+                            <div className="rounded-lg bg-yellow-50 border border-yellow-200 p-3">
+                                <p className="text-sm font-semibold text-yellow-800 mb-1">
+                                    Quick check found {localIssues.length} issue(s)
+                                </p>
+                                <ul className="list-disc list-inside max-h-40 overflow-y-auto">
+                                    {localIssues.slice(0, 50).map((m, i) => (
+                                        <li key={i} className="text-xs text-yellow-700">{m}</li>
+                                    ))}
+                                </ul>
+                                {localIssues.length > 50 && (
+                                    <p className="text-xs text-yellow-700 mt-1">…and {localIssues.length - 50} more.</p>
+                                )}
+                            </div>
+                        )
+                    )}
+
                     {/* Preview button */}
                     <div className="flex gap-3">
                         <Button
@@ -337,6 +532,7 @@ const ProductCatalogueUpload: React.FC = () => {
                                 size="small"
                                 onClick={() => {
                                     setFile(null);
+                                    setLocalIssues(null);
                                     setPreviewResult(null);
                                     setUploadResult(null);
                                     if (fileInputRef.current) fileInputRef.current.value = '';
@@ -556,41 +752,79 @@ const ProductCatalogueUpload: React.FC = () => {
                     </div>
                 )}
 
-                {/* ── Current Categories ── */}
+                {/* ── Catalogue Items ── */}
                 <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6 space-y-4">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-end justify-between gap-3">
                         <div>
-                            <h2 className="text-base font-semibold text-gray-800">
-                                Current Categories
-                            </h2>
+                            <h2 className="text-base font-semibold text-gray-800">Catalogue Items</h2>
                             <p className="text-xs text-gray-500 mt-0.5">
-                                Ordered by upload order (insertion order of first row).
+                                Select a category to view its parts. Every row is shown, duplicates included. Search by part number, brand, model or description.
                             </p>
                         </div>
                         <Button
                             size="small"
                             startIcon={<RefreshIcon />}
-                            onClick={fetchCategories}
-                            disabled={categoriesLoading}
+                            onClick={() => {
+                                fetchCategories();
+                                fetchProducts();
+                            }}
+                            disabled={categoriesLoading || productsLoading}
                             className="normal-case text-gray-600"
                         >
                             Refresh
                         </Button>
                     </div>
 
-                    {categories.length === 0 && !categoriesLoading ? (
+                    <div className="flex flex-wrap gap-3">
+                        <select
+                            value={selectedCategory}
+                            onChange={(e) => {
+                                setSelectedCategory(e.target.value);
+                                setProductsPage(1);
+                            }}
+                            disabled={categoriesLoading}
+                            className="h-10 min-w-[240px] rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-500"
+                        >
+                            <option value="">Select category</option>
+                            {canSelectAll && <option value="ALL">All categories</option>}
+                            {categories.map((c) => (
+                                <option key={c.categoryCode} value={c.categoryCode}>
+                                    {c.categoryName} ({c.skuCount})
+                                </option>
+                            ))}
+                        </select>
+                        <input
+                            type="text"
+                            value={searchInput}
+                            onChange={(e) => setSearchInput(e.target.value)}
+                            placeholder="Search part number, brand, model or description"
+                            disabled={!selectedCategory}
+                            className="h-10 flex-1 min-w-[260px] rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-500 disabled:bg-gray-50"
+                        />
+                    </div>
+
+                    {!selectedCategory ? (
                         <p className="text-sm text-gray-500 text-center py-6">
-                            No categories found. Upload a catalogue to get started.
+                            {categories.length === 0 && !categoriesLoading
+                                ? 'No categories found. Upload a catalogue to get started.'
+                                : 'Select a category to view its items.'}
                         </p>
+                    ) : productsLoading ? (
+                        <div className="flex justify-center py-8">
+                            <CircularProgress size={24} />
+                        </div>
+                    ) : products.length === 0 ? (
+                        <p className="text-sm text-gray-500 text-center py-6">No items found.</p>
                     ) : (
                         <div className="rounded-xl border border-gray-200 overflow-hidden">
                             <CustomTable
-                                columns={categoryColumns}
-                                data={categories}
-                                loading={categoriesLoading}
-                                pageSize={categories.length || 10}
-                                totalRows={categories.length}
-                                currentPage={1}
+                                columns={productColumns}
+                                data={products}
+                                loading={productsLoading}
+                                pageSize={PAGE_SIZE}
+                                totalRows={productsTotal}
+                                currentPage={productsPage}
+                                onPageChange={setProductsPage}
                             />
                         </div>
                     )}

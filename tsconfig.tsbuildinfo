@@ -108,6 +108,7 @@
         "./src/pages/qr-management/qr-generation/components/qr-history.tsx",
         "./src/pages/qr-management/qr-generation/components/qr-sku-search.tsx",
         "./src/pages/qr-management/qr-generation/components/qr-stats.tsx",
+        "./src/pages/redemption-channels/redemptionchannels.tsx",
         "./src/pages/role-management/userrolemanagement.tsx",
         "./src/pages/role-management/access-logs/accesslogspage.tsx",
         "./src/pages/role-management/roles/rolespage.tsx",
@@ -161,6 +162,5 @@
         "./src/values/rolemodulerules.ts",
         "./vite.config.ts"
     ],
-    "errors": true,
     "version": "5.9.3"
 }

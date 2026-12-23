@@ -1115,6 +1115,17 @@ export const updateDigilockerProviderConfig = async (activeProvider: 'TENACIO' |
     return api.put('masters/digilocker-provider', { activeProvider });
 };
 
+// ─── Redemption Channels (Evolve Admin only) ─────────────────────────────────
+export type RedemptionChannelName = 'UPI' | 'Bank Transfer' | 'Market Products' | 'Voucher' | 'ALL';
+
+export const getRedemptionChannels = async () => {
+    return api.get('redeem/channels');
+};
+
+export const updateRedemptionChannel = async (channel: RedemptionChannelName, isEnabled: boolean, disabledMessage?: string) => {
+    return api.patch('redeem/channels', { channel, isEnabled, disabledMessage });
+};
+
 // Price List Management APIs
 export const getAllPriceLists = async (page: number = 1, limit: number = 10, search?: string) => {
     return api.get('price-list/all', {
@@ -1155,4 +1166,13 @@ export const uploadProductCatalogue = async (
 
 export const getProductCatalogueCategories = async () => {
     return api.get('product-catalogue/categories').then((res) => res);
+};
+
+export const getProductCatalogueProducts = async (
+    categoryCodes: string[],
+    params: { page: number; limit: number; search?: string }
+) => {
+    return api
+        .get('product-catalogue/items', { params: { ...params, categoryCodes: categoryCodes.join(',') } })
+        .then((res) => res);
 };

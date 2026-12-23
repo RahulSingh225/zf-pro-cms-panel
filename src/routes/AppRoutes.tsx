@@ -27,6 +27,7 @@ import Assets from "../pages/assets/Assets";
 import ManageWorkshopPage from "../pages/manage-workshop/ManageWorkshopPage";
 import DeleteAccount from "../pages/delete-account/DeleteAccount";
 import AdminDeleteAccountPage from "../pages/delete-account/AdminDeleteAccountPage";
+import RedemptionChannels from "../pages/redemption-channels/RedemptionChannels";
 import ServiceConfig from "../pages/service-config/ServiceConfig";
 import PriceListManagement from "../pages/price-list/PriceListManagement";
 import ProductCatalogueUpload from "../pages/product-catalogue/ProductCatalogueUpload";
@@ -59,6 +60,7 @@ export const appRoutes = [
     { path: "/shock-replacement-skus", element: <PrivateRoute element={<ShockReplacementSkus />} />, moduleId: "shock-replacement-skus" },
     { path: "/admin-delete-account", element: <PrivateRoute element={<AdminDeleteAccountPage />} />, moduleId: "delete-account" },
     { path: "/delete-account", element: <DeleteAccount />, isPublic: true },
+    { path: "/redemption-channels", element: <PrivateRoute element={<RedemptionChannels />} />, moduleId: "redemption-channels" },
     { path: "/service-config", element: <PrivateRoute element={<ServiceConfig />} />, moduleId: "service-config" },
     { path: "/price-list", element: <PrivateRoute element={<PriceListManagement />} />, moduleId: "price-list" },
     { path: "/product-catalogue", element: <PrivateRoute element={<ProductCatalogueUpload />} />, moduleId: "product-catalogue" },

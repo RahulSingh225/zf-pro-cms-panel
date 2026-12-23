@@ -23,13 +23,14 @@ export const moduleRoutes: Record<string, string[]> = {
   integrations: ["/integrations"],
   "delete-account": ["/admin-delete-account"],
   "service-config": ["/service-config"],
+  "redemption-channels": ["/redemption-channels"],
   "price-list": ["/price-list"],
   "product-catalogue": ["/product-catalogue"],
 };
 
 const allModules = Object.keys(moduleRoutes);
 // service-config is restricted to Evolve Admin only; all other "all-access" roles get everything else.
-const allModulesExceptServiceConfig = allModules.filter(m => m !== 'service-config' && m !== 'price-list' && m !== 'product-catalogue');
+const allModulesExceptServiceConfig = allModules.filter(m => m !== 'service-config' && m !== 'redemption-channels' && m !== 'price-list' && m !== 'product-catalogue');
 
 // Define which modules are accessible by each role
 export const roleModuleAccess: Record<number, string[]> = {
@@ -72,6 +73,7 @@ export const getAllowedRoutes = (roleId: number | string | null | undefined): st
 //   userIds : individual users, independent of their role
 export const ACTIONS = {
   MARKET_PRODUCT_REDEMPTION_APPROVAL: "MARKET_PRODUCT_REDEMPTION_APPROVAL",
+  REDEMPTION_CHANNEL_MANAGE: "REDEMPTION_CHANNEL_MANAGE",
 } as const;
 
 export type Action = (typeof ACTIONS)[keyof typeof ACTIONS];
@@ -79,6 +81,8 @@ export type Action = (typeof ACTIONS)[keyof typeof ACTIONS];
 export const ACTION_PERMISSIONS: Record<Action, { roleIds: number[]; userIds: number[] }> = {
   // Approve / reject Market Products (marketplace) redemptions: evolve_admin (8), marketing_manager (4)
   [ACTIONS.MARKET_PRODUCT_REDEMPTION_APPROVAL]: { roleIds: [8, 4], userIds: [] },
+  // Turn redemption channels on / off: evolve_admin (8) only
+  [ACTIONS.REDEMPTION_CHANNEL_MANAGE]: { roleIds: [8], userIds: [] },
 };
 
 export const hasActionPermission = (
